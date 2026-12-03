@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>묵상홈피 · 사랑하는교회 청소년부</title>
+  <meta name="description" content="매일 말씀 한 걸음, 내 기기에만 저장되는 청소년 QT 미니홈피">
+  <meta name="theme-color" content="#7fa7d1">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="묵상홈피">
+  <meta property="og:title" content="묵상홈피 · 사랑하는교회 청소년부">
+  <meta property="og:description" content="오늘의 말씀, QT 일기, 묵상 달력, 친구 응원 방명록">
+  <meta property="og:image" content="icons/og.png">
+  <link rel="preload" href="fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <noscript><p style="padding:16px">묵상홈피는 자바스크립트가 켜져 있어야 동작해요.</p></noscript>
+  <div id="app" class="desk" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <script src="js/data.js"></script>
+  <script src="js/church.js"></script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
