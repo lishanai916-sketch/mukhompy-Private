@@ -407,3 +407,5 @@ textarea.lined {
   .modal { border: none; box-shadow: none; max-height: none; }
   .qr-print .qr-box svg { max-width: 420px; }
 }
+
+.book.solo::after { display: none; }

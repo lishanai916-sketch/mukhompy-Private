@@ -1,5 +1,5 @@
 /* 묵상홈피 서비스워커: 앱 화면 파일만 캐시합니다. 일기 데이터는 다루지 않습니다. */
-const CACHE = 'mukhompy-v1.1.0';
+const CACHE = 'mukhompy-v1.1.1';
 const ASSETS = ['./', './index.html', './css/style.css', './js/data.js', './js/church.js', './js/qrcode.js', './js/app.js', './manifest.webmanifest',
   './fonts/Galmuri11.woff2', './fonts/Galmuri11-Bold.woff2', './icons/icon.svg', './icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });

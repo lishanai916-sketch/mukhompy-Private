@@ -289,7 +289,7 @@
 
   function frameOnly(inner) {
     return `<div class="hompy"><div class="topbar"><div class="counter"><span>묵상홈피</span></div><div class="hompy-title">사랑하는교회 청소년부</div></div>
-      <div class="book" style="grid-template-columns:1fr"><main class="main" id="main">${inner}</main></div></div>
+      <div class="book solo" style="grid-template-columns:1fr"><main class="main" id="main">${inner}</main></div></div>
       <p class="footer-note">모든 기록은 이 기기에만 저장돼요 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a></p>`;
   }
 
