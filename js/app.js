@@ -924,6 +924,7 @@
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
       ${sermonCard(sermonFor(today))}
+      ${applyCard()}
       <div class="m-only card">${miniCalHtml()}</div>
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>
       <div class="miniroom">${miniroomSvg(S.profile.avatar, mood ? mood.emoji : '', st.total)}
@@ -1631,12 +1632,23 @@
     const [ic, lb] = catOf(ev.cat);
     return `<button class="entry-item" data-ev="${esc(ev.date + '|' + ev.title)}"><span class="ei-top"><span>${prettyDate(ev.date)}${ev.end ? ' ~ ' + prettyDate(ev.end) : ''}</span><span>${ic} ${lb}</span></span><span class="ei-apply">${esc(ev.title)}</span></button>`;
   }
+  // 신청 링크 (https 주소만)
+  function applyBtn(ev) { return ev.apply && /^https:\/\//.test(ev.apply) ? `<a class="btn small primary" href="${esc(ev.apply)}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">📝 신청하기 ↗</a>` : ''; }
+  function applyCard() {
+    const t = todayStr();
+    const list = (C.events || []).filter(ev => ev.apply && ev.cat === 'retreat' && (ev.end || ev.date) >= t);
+    if (!list.length) return '';
+    return `<div class="card sky stack small apply-card"><b>❄️ 청소년부 겨울 수련회 신청</b>
+      ${list.map(ev => `<div class="row between" style="gap:8px;align-items:center"><span><b>${esc(ev.title.split(' · ')[0])}</b> ${prettyDate(ev.date)}${ev.end ? ' ~ ' + prettyDate(ev.end) : ''}</span>${applyBtn(ev)}</div>`).join('')}
+      <span class="tiny muted">얼리버드 5만원은 12월 31일까지 · 신청서는 구글 설문으로 열려요</span></div>`;
+  }
   function eventModal(list, title) {
     modal(title, list.map(ev => { const [ic, lb] = catOf(ev.cat); return `<div class="card paper stack">
       <b>${ic} ${esc(ev.title)}</b>
       <span class="small">📅 ${prettyDate(ev.date)}${ev.end ? ' ~ ' + prettyDate(ev.end) : ''}${ev.time ? ' · ⏰ ' + esc(ev.time) : ''}</span>
       ${ev.place ? `<span class="small">📍 ${esc(ev.place)}</span>` : ''}
       ${ev.desc ? `<span class="small">${esc(ev.desc)}</span>` : ''}
+      ${applyBtn(ev)}
       <span class="tiny muted">${lb}</span></div>`; }).join('') || '<p class="small">일정이 없어요.</p>');
   }
   function calCells(ym, today, attr) {
