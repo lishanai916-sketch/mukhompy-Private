@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -73,13 +73,17 @@
   function bibleUrl(book, ch) {
     return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${encodeURIComponent(book)}&chap=${encodeURIComponent(ch)}`;
   }
-  const PX = window.MH_SPRITES;
   const FIG_NAME = {}; Object.values(D.MBTI_FIGURES).forEach(f => { FIG_NAME[f.avatar] = f.name; });
-  // 캐릭터 그리기: 성경인물 키면 픽셀 캐릭터, 예전 이모지면 그대로
-  function avatarHtml(a, size) { return PX.has(a) ? PX.svg(a, size) : `<span style="font-size:${Math.round(size * 0.8)}px;line-height:1">${esc(a || '🙂')}</span>`; }
+  // 성경인물 캐릭터 그림 (img/chars/키.webp). 예전 캐릭터 키는 비슷한 인물로 바꿔서 보여 줌
+  const CHAR_ALIAS = { samuel: 'daniel', joseph: 'paul', john: 'david', barnabas: 'esther' };
+  function charKey(a) { const k = CHAR_ALIAS[a] || a; return D.AVATARS.includes(k) ? k : null; }
+  function charSrc(k) { return `img/chars/${k}.webp`; }
+  function charImg(a, size) { const k = charKey(a) || D.AVATARS[0]; return `<img class="char-img" src="${charSrc(k)}" width="${size}" height="${size}" alt="" draggable="false">`; }
+  // 캐릭터 그리기: 성경인물 키면 그림, 예전 이모지면 그대로
+  function avatarHtml(a, size) { return charKey(a) ? charImg(a, size) : `<span style="font-size:${Math.round(size * 0.8)}px;line-height:1">${esc(a || '🙂')}</span>`; }
   function avatarName(a) { return FIG_NAME[a] || '캐릭터'; }
   function avatarPick(id, cur) {
-    return `<div class="avatar-pick" id="${id}">${D.AVATARS.map(a => `<button type="button" aria-pressed="${a === cur}" data-av="${a}" aria-label="${esc(avatarName(a))}" title="${esc(avatarName(a))}">${PX.svg(a, 40)}<span>${esc(avatarName(a))}</span></button>`).join('')}</div>`;
+    return `<div class="avatar-pick" id="${id}">${D.AVATARS.map(a => `<button type="button" aria-pressed="${a === cur}" data-av="${a}" aria-label="${esc(avatarName(a))}" title="${esc(avatarName(a))}">${charImg(a, 48)}<span>${esc(avatarName(a))}</span></button>`).join('')}</div>`;
   }
   function moodOf(id) { return D.MOODS.find(m => m.id === id); }
   function concernOf(id) { return D.CONCERNS.find(c => c.id === id); }
@@ -150,6 +154,23 @@
     const r = document.documentElement;
     if (S.settings.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', S.settings.theme);
     if (S.settings.fs === 'm') r.removeAttribute('data-fs'); else r.setAttribute('data-fs', S.settings.fs);
+    if (SEASON) { r.setAttribute('data-season', SEASON.id); r.setAttribute('data-lit', SEASON.lit); } else { r.removeAttribute('data-season'); r.removeAttribute('data-lit'); }
+  }
+  // 교회력 절기: js/church.js 의 season 한 줄로 자동/고정/끄기 (js/seasons.js)
+  const SEASON = window.MH_SEASONS ? window.MH_SEASONS.current(new URLSearchParams(location.search).get('season') || (window.MH_CHURCH || {}).season || 'auto') : null;
+  function xmasDday() {
+    const now = new Date(); const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((new Date(now.getFullYear(), 11, 25) - t) / 86400000);
+  }
+  function seasonLabel() {
+    if (!SEASON) return '';
+    if (SEASON.id === 'advent') return `대림절 ${SEASON.adventWeek}주`;
+    return SEASON.name;
+  }
+  function seasonPill() {
+    if (!SEASON) return '';
+    const dd = SEASON.id === 'advent' ? ` · 성탄 D-${xmasDday()}` : SEASON.id === 'christmas' && xmasDday() === 0 ? ' · Merry Christmas' : '';
+    return `<a class="season-pill" href="#/season" title="교회력 절기 안내">${SEASON.ico} ${esc(seasonLabel())}${dd}</a>`;
   }
 
   /* ---------------- 토스트 / 모달 ---------------- */
@@ -213,6 +234,44 @@
     const names = ['씨앗', '새싹', '떡잎', '어린 나무', '꽃봉오리', '꽃 활짝'];
     return { svg: g, name: names[stage], stage };
   }
+  // 절기 미니룸: 벽 십자가 아래 절기 색 휘장 + 절기 상징 (대림절은 대림초 화환, 성탄은 트리)
+  const LIT_CLOTH = { purple: '#6b4fa0', christmas: '#fbf7ea', white: '#fbf7ea', gold: '#e2b33c', green: '#2e7d4f', red: '#c8322b', black: '#262626', passion: '#7d2a5e' };
+  function seasonRoomSvg(night) {
+    if (!SEASON) return '';
+    const cloth = LIT_CLOTH[SEASON.lit] || '#fbf7ea';
+    const trim = SEASON.lit === 'black' ? '#777' : '#d4a017';
+    const banner = `<path d="M142 56 h24 v26 l-12 -6 l-12 6 z" fill="${cloth}" stroke="${trim}" stroke-width="2"/><rect x="152" y="62" width="4" height="10" fill="${trim}"/><rect x="149" y="65" width="10" height="3" fill="${trim}"/>`;
+    const snow = [[38, 30], [52, 40], [88, 30], [46, 62], [80, 58], [94, 66], [60, 70], [72, 38]].map(([x, y]) => `<rect x="${x}" y="${y}" width="3" height="3" fill="#fff"/>`).join('') + '<rect x="34" y="70" width="66" height="4" fill="#fff"/>';
+    const flame = (x, y) => `<rect x="${x}" y="${y - 7}" width="4" height="6" fill="#ffb703"/><rect x="${x + 1}" y="${y - 5}" width="2" height="3" fill="#fff3b0"/>`;
+    let deco = '';
+    if (SEASON.id === 'advent' || SEASON.id === 'kingdom') {
+      // 대림초: 소망·평화·기쁨·사랑 4개(기쁨은 분홍), 가운데 흰 그리스도의 초는 성탄에 켜요. 지난 주일 수만큼 불이 켜짐
+      const lit = SEASON.id === 'advent' ? SEASON.adventWeek : 0;
+      const cs = [[30, 128, '#6b4fa0'], [46, 124, '#6b4fa0'], [78, 124, '#e58fb5'], [94, 128, '#6b4fa0']];
+      deco = `<g aria-hidden="true">${snow}
+        <rect x="20" y="146" width="96" height="6" rx="2" fill="#7a5532"/><rect x="28" y="152" width="6" height="8" fill="#5a3b1f"/><rect x="102" y="152" width="6" height="8" fill="#5a3b1f"/>
+        <ellipse cx="66" cy="142" rx="44" ry="8" fill="#2e7d4f"/><ellipse cx="66" cy="141" rx="30" ry="4" fill="#1f5e3a"/>
+        ${[[32, 140], [50, 146], [84, 146], [100, 140], [66, 148]].map(([x, y]) => `<rect x="${x}" y="${y}" width="4" height="4" fill="#c0392b"/>`).join('')}
+        <rect x="62" y="112" width="8" height="28" fill="#fffdf5" stroke="#d4a017" stroke-width="1"/>
+        ${cs.map(([x, y, c], i) => `<rect x="${x}" y="${y}" width="7" height="${140 - y}" fill="${c}"/>${i < lit ? flame(x + 1, y) : ''}`).join('')}
+      </g>`;
+    } else if (SEASON.id === 'christmas') {
+      const bulbs = ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db'];
+      const lights = Array.from({ length: 15 }, (_, i) => `<rect x="${i * 21 + 8}" y="${i % 2 ? 13 : 11}" width="5" height="6" rx="1" fill="${bulbs[i % 4]}"/>`).join('');
+      const tree = [[44, 70, 32, 14], [38, 84, 44, 16], [32, 100, 56, 18], [26, 118, 68, 20]].map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#1f7a4d"/><rect x="${x}" y="${y + h - 4}" width="${w}" height="4" fill="#176040"/>`).join('');
+      const orn = [[52, 80, '#e74c3c'], [66, 94, '#f1c40f'], [44, 108, '#3498db'], [74, 112, '#e74c3c'], [56, 126, '#f1c40f'], [36, 130, '#e74c3c'], [80, 130, '#3498db']].map(([x, y, c]) => `<rect x="${x}" y="${y}" width="5" height="5" fill="${c}"/>`).join('');
+      deco = `<g aria-hidden="true">${snow}
+        <path d="M0 10 Q 80 22 160 10 T 320 10" stroke="#2e7d4f" stroke-width="3" fill="none"/>${lights}
+        <rect x="54" y="138" width="12" height="12" fill="#7a5532"/>${tree}${orn}
+        <rect x="55" y="58" width="10" height="10" fill="#f9d342"/><rect x="58" y="55" width="4" height="16" fill="#f9d342"/><rect x="52" y="61" width="16" height="4" fill="#f9d342"/>
+        <rect x="10" y="140" width="20" height="16" fill="#c0392b"/><rect x="18" y="140" width="4" height="16" fill="#f1c40f"/><rect x="10" y="146" width="20" height="3" fill="#f1c40f"/>
+        <rect x="84" y="146" width="16" height="12" fill="#2e86de"/><rect x="90" y="146" width="4" height="12" fill="#fff"/>
+      </g>`;
+    } else {
+      deco = `<g aria-hidden="true"><text x="62" y="150" font-size="30" text-anchor="middle">${SEASON.ico}</text></g>`;
+    }
+    return `<g aria-hidden="true">${banner}</g>${deco}`;
+  }
   function miniroomSvg(avatar, moodEmoji, total) {
     const h = new Date().getHours();
     const night = h >= 19 || h < 6;
@@ -239,9 +298,10 @@
       <rect x="200" y="96" width="50" height="8" fill="#94653a"/><rect x="204" y="104" width="5" height="34" fill="#7a5532"/><rect x="241" y="104" width="5" height="34" fill="#7a5532"/>
       <rect x="208" y="88" width="16" height="8" fill="#fff"/><rect x="224" y="88" width="16" height="8" fill="#fffbe8"/><rect x="223" y="88" width="2" height="8" fill="#5a3b1f"/>
       <rect x="229" y="72" width="3" height="16" fill="#555"/><rect x="223" y="68" width="14" height="6" fill="#ffd166"/>
+      ${seasonRoomSvg(night)}
       ${plant.svg}
       ${bubble}
-      <g class="bob">${PX.has(avatar) ? PX.g(avatar, 132, 102, 56) : `<text x="160" y="148" font-size="40" text-anchor="middle">${esc(avatar)}</text>`}</g>
+      <g class="bob">${charKey(avatar) ? `<image href="${charSrc(charKey(avatar))}" x="122" y="78" width="80" height="80"/>` : `<text x="160" y="148" font-size="40" text-anchor="middle">${esc(avatar)}</text>`}</g>
     </svg>`;
   }
 
@@ -288,16 +348,16 @@
       home: [viewHome, mountHome], qt: [viewQt, mountQt], diary: [viewDiary, mountDiary],
       guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [viewShare, mountShare], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
       help: [() => `<h2 class="sec-title">도움이 필요할 때</h2>${helpHtml()}`, null],
-      privacy: [viewPrivacy, null]
+      privacy: [viewPrivacy, null], season: [viewSeason, null]
     };
     const v = views[r.name] || views.home;
-    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name === 'sermon' ? 'home' : r.name, v[0](r));
+    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : (r.name === 'sermon' || r.name === 'season') ? 'home' : r.name, v[0](r));
     mountShell();
     if (v[1]) v[1]($('#main'), r);
   }
 
   function frameOnly(inner) {
-    return `<div class="hompy"><div class="topbar"><div class="counter"><span>묵상홈피</span></div><div class="hompy-title">사랑하는교회 청소년 홈피</div></div>
+    return `<div class="hompy"><div class="topbar"><div class="counter">${seasonPill()}<span>묵상홈피</span></div><div class="hompy-title">사랑하는교회 청소년 홈피</div></div>
       <div class="book solo" style="grid-template-columns:1fr"><main class="main" id="main">${inner}</main></div></div>
       <p class="footer-note">일기는 이 기기에만, 나눔에 올린 글만 청소년부 게시판에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a></p>`;
   }
@@ -309,7 +369,7 @@
     const todayMood = te ? moodOf(te.mood) : (S.draft && S.draft.date === todayStr() && S.draft.mood ? moodOf(S.draft.mood) : null);
     return `<div class="hompy">
       <div class="topbar">
-        <div class="counter"><span>TODAY <b>${st.todayDone ? 1 : 0}</b></span><span>TOTAL <b>${st.total}</b></span>${S.timer && active !== 'qt' ? `<a class="k-pill" href="#/qt">⏳ <span data-kclock>${fmtClock(kElapsed())}</span></a>` : ''}</div>
+        <div class="counter">${seasonPill()}<span>TODAY <b>${st.todayDone ? 1 : 0}</b></span><span>TOTAL <b>${st.total}</b></span>${S.timer && active !== 'qt' ? `<a class="k-pill" href="#/qt">⏳ <span data-kclock>${fmtClock(kElapsed())}</span></a>` : ''}</div>
         <div class="hompy-title">사랑하는교회 청소년 홈피</div>
       </div>
       <div class="book">
@@ -370,14 +430,15 @@
   }
   function sermonCard(s) {
     if (!s) return '';
-    return `<a class="card sermon-card" href="#/sermon?d=${s.date}">
+    const pts = (s.body || []).filter(([k, t]) => k === 'h' && /^(첫째|둘째|셋째)/.test(t)).map(([, t]) => t);
+    return `<div class="card sermon-card">
       <div class="row between"><span class="tiny"><b>🕯️ 이번 주 설교</b> · ${esc(s.week)} ${esc(s.candle)}</span><span class="tiny muted">${prettyDate(s.date)}</span></div>
       <div class="sermon-title">${esc(s.title)}</div>
       <div class="small">📖 ${esc(s.passage || '')}${s.linked ? ` · ${esc(s.linked)}` : ''}</div>
       <div class="sermon-key">${esc(s.key || '')}</div>
+      ${pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => `<li>${esc(t.replace(/^(첫째|둘째|셋째),\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
-      <span class="btn small primary" style="align-self:flex-start">설교 원고 다시 읽기 →</span>
-    </a>`;
+    </div>`;
   }
   function viewSermon(r) {
     const s = (SM.sermons || []).find(x => x.date === r.params.get('d')) || sermonFor(todayStr());
@@ -634,7 +695,7 @@
     const f = D.MBTI_FIGURES[type];
     return `<div class="card yellow mbti-result">
       <div class="tiny muted">나의 성경인물 유형</div>
-      <div class="mbti-avatar bob" aria-hidden="true">${PX.svg(f.avatar, 112)}</div>
+      <div class="mbti-avatar bob" aria-hidden="true">${charImg(f.avatar, 140)}</div>
       <div class="mbti-type">${esc(type)}</div>
       <h2 style="margin:2px 0;font-size:1.3rem">${esc(f.name)}</h2>
       <div class="small"><b>${esc(f.title)}</b></div>
@@ -703,7 +764,7 @@
     const fig = obMbti ? D.MBTI_FIGURES[obMbti] : null;
     return `<div class="stack">
       <div class="center">
-        <div class="bob" aria-hidden="true">${fig ? PX.svg(fig.avatar, 72) : '<span style="font-size:56px">⛪</span>'}</div>
+        <div class="bob" aria-hidden="true">${fig ? charImg(fig.avatar, 96) : '<span style="font-size:56px">⛪</span>'}</div>
         <h1 style="margin:4px 0;font-size:1.4rem">사랑하는교회 청소년 홈피</h1>
         <p class="muted small" style="margin:0">청소년부 친구들이 매일 묵상을 남기고 함께 나누는 미니홈피야.<br>오늘의 말씀 → 마음 체크 → 묵상 일기 → 나눔, 하루 5분이면 돼.</p>
       </div>
@@ -753,7 +814,7 @@
     S.joined = joined;
     S.sample = true;
     S.settings.planStart = addDays(today, -12);
-    S.profile = { nick: '말씀새싹', avatar: 'samuel', mbti: 'INFJ', title: '사랑하는교회 청소년 홈피', intro: '고1 · 찬양팀 🎹\n하루 한 걸음!', createdAt: new Date().toISOString() };
+    S.profile = { nick: '말씀새싹', avatar: 'daniel', mbti: 'INFJ', title: '사랑하는교회 청소년 홈피', intro: '고1 · 찬양팀 🎹\n하루 한 걸음!', createdAt: new Date().toISOString() };
     const answers = [
       ['"함께"라는 단어가 눈에 들어왔어.', '혼자 두지 않으시는 분 같아.', '시험 공부하다 불안할 때 짧게 기도하기.'],
       ['물에 빠지는 베드로 장면.', '바로 손 잡아 주시는 분.', '친구한테 먼저 말 걸기.'],
@@ -787,7 +848,7 @@
     S.guestbook = [
       { id: 's1', f: '은혜', fa: 'ruth', s: 'pray', m: 1, at: Date.now() - 86400000 * 2, savedAt: Date.now() },
       { id: 's2', f: '하준', fa: 'peter', s: 'fire', m: 9, at: Date.now() - 86400000 * 4, savedAt: Date.now() },
-      { id: 's3', f: '김쌤', fa: 'barnabas', s: 'star', m: 3, at: Date.now() - 86400000 * 6, savedAt: Date.now() },
+      { id: 's3', f: '김쌤', fa: 'esther', s: 'star', m: 3, at: Date.now() - 86400000 * 6, savedAt: Date.now() },
       { id: 's4', k: 'v', f: '서윤', fa: 'miriam', s: 'pray', m: 0, at: Date.now() - 3600000 * 5, savedAt: Date.now() - 1 },
       { id: 's5', k: 'v', f: '도현', fa: 'david', s: 'pray', m: 0, at: Date.now() - 86400000, savedAt: Date.now() - 2 }
     ];
@@ -851,7 +912,7 @@
       <div class="m-only card">${miniCalHtml()}</div>
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>
       <div class="miniroom">${miniroomSvg(S.profile.avatar, mood ? mood.emoji : '', st.total)}
-        <div class="mr-cap"><span>묵상할수록 화분이 자라요 🌱</span><span>총 ${st.total}회</span></div></div>
+        ${SEASON ? `<a class="mr-season" href="#/season"><b>${SEASON.ico} ${esc(seasonLabel())} · ${esc(SEASON.color)}</b> ${esc(SEASON.meaning)}${SEASON.id === 'advent' ? ` <span class="muted">(대림초 ${SEASON.adventWeek}개 켜짐)</span>` : ''}</a>` : ''}<div class="mr-cap"><span>묵상할수록 화분이 자라요 🌱</span><span>총 ${st.total}회</span></div></div>
       <div class="card yellow small">${esc(encouragement(st))}</div>
       ${wordCard(today, true)}
       <div class="card sky row between"><span class="small">⏳ 오늘 하나님 앞에 머문 시간<br><b data-ktoday style="font-size:1.2rem">${fmtDur(kTodaySec())}</b></span><a class="btn small primary" href="#/qt">${S.timer ? '카이로스 이어가기' : '▶ 카이로스 시작'}</a></div>
@@ -1809,6 +1870,25 @@
   }
 
   /* ---------------- 개인정보 안내 ---------------- */
+  // 교회력 절기 안내 (표의 색·의미 그대로)
+  function viewSeason() {
+    const M = window.MH_SEASONS; if (!M) return '<p>절기 정보를 불러오지 못했어요.</p>';
+    const order = ['advent', 'christmas', 'epiphany', 'afterEpiphany', 'lent', 'holyWeek', 'easter', 'pentecost', 'trinity', 'ordinary', 'kingdom'];
+    const cur = SEASON ? (SEASON.id === 'goodFriday' ? 'holyWeek' : SEASON.id) : '';
+    const sw = { purple: '#6b4fa0', christmas: '#f6efd9', white: '#ffffff', gold: '#e2b33c', green: '#2e7d4f', red: '#c8322b', black: '#262626', passion: '#7d2a5e' };
+    return `<div class="stack">
+      <h2 class="sec-title">⛪ 교회력 절기</h2>
+      ${SEASON ? `<div class="card yellow"><b>지금은 ${SEASON.ico} ${esc(seasonLabel())}</b> · ${esc(SEASON.color)}<br>${esc(SEASON.meaning)}${SEASON.id === 'advent' ? `<br><span class="small">미니룸 대림초가 ${SEASON.adventWeek}개 켜졌어. 소망·평화·기쁨·사랑, 그리고 성탄에 가운데 그리스도의 초를 켜.</span>` : ''}</div>` : ''}
+      <p class="small muted" style="margin:0">홈피 색과 미니룸 꾸밈이 교회력 절기를 따라 바뀌어.</p>
+      <div class="table-wrap"><table class="season-table">
+        <thead><tr><th>주기</th><th>절기</th><th>시기</th><th>색상</th><th>의미</th></tr></thead>
+        <tbody>${order.map(id => { const x = M.LIST[id]; return `<tr${id === cur ? ' class="now" aria-current="true"' : ''}><td>${esc(x.cycle)}</td><td><b>${x.ico} ${esc(x.name)}</b></td><td>${esc(x.when)}</td><td><span class="sw" style="background:${sw[x.lit]}"></span>${esc(x.color)}</td><td>${esc(x.meaning)}</td></tr>`; }).join('')}</tbody>
+      </table></div>
+      <div class="card sky small"><b>색상 기억하기</b><br>보라 = 준비·회개 (대림절, 사순절)<br>흰색·금색 = 그리스도 사건의 축제 (성탄, 주현, 부활, 삼위일체, 왕국주일)<br>붉은색 = 성령과 순교·피 (성령강림절, 고난)<br>녹색 = 성장 (주현절 후, 성령강림절 후)<br>검정 = 죽음과 애도 (성금요일)</div>
+      <div class="card mint small"><b>꼭 기억할 4가지</b><br>대림절은 교회력의 시작, 부활절은 교회력의 중심, 주현절은 이방인에게 나타나심, 성령강림절은 교회의 탄생이야.</div>
+      <p class="center"><a class="btn" href="#/home">← 홈으로</a></p>
+    </div>`;
+  }
   function viewPrivacy() {
     return `<div class="stack small">
       <h2 class="sec-title">개인정보 안내</h2>
@@ -1831,8 +1911,8 @@
   }
 
   /* ---------------- 시작 ---------------- */
-  // 예전 동물 이모지 캐릭터 → 성경인물 픽셀 캐릭터로 옮기기
-  if (S.profile && !PX.has(S.profile.avatar)) {
+  // 예전 캐릭터(동물 이모지, 픽셀 캐릭터) → 지금 MBTI 유형의 성경인물 그림으로 옮기기
+  if (S.profile && !D.AVATARS.includes(S.profile.avatar)) {
     const f = S.profile.mbti && D.MBTI_FIGURES[S.profile.mbti];
     S.profile.avatar = f ? f.avatar : D.AVATARS[0]; save();
   }

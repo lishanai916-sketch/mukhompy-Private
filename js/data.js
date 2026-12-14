@@ -143,9 +143,9 @@ window.MH_DATA = (function () {
   ];
 
   // 아바타 (미니룸 캐릭터)
-  // 성경인물 픽셀 캐릭터 (js/sprites.js) — MBTI 성경인물 16명과 같은 순서
-  const AVATARS = ['samuel', 'daniel', 'ruth', 'joseph', 'noah', 'david', 'john', 'solomon',
-    'joshua', 'miriam', 'peter', 'paul', 'nehemiah', 'martha', 'barnabas', 'moses'];
+  // 성경인물 캐릭터 그림 (img/chars/*.webp) — MBTI 성경인물 16명
+  const AVATARS = ['noah', 'ruth', 'nehemiah', 'martha', 'samson', 'mary', 'joshua', 'miriam',
+    'daniel', 'david', 'esther', 'peter', 'paul', 'solomon', 'moses', 'jacob'];
 
   // MBTI 성경인물 테스트 (묵상홈피 자체 문항 · 재미로 보는 성향 테스트)
   // 각 문항: 앞 보기(a) / 뒤 보기(b)가 어느 성향에 점수를 주는지
@@ -165,22 +165,22 @@ window.MH_DATA = (function () {
   ];
   // 유형별 성경 인물 + 미니룸 캐릭터 (설명은 묵상홈피 자체 문구, 장절만 표기)
   const MBTI_FIGURES = {
-    ISTJ: { name: '다니엘', title: '흔들리지 않는 기도의 사람', desc: '하루 세 번 기도하는 습관을 끝까지 지켰어. 맡은 일을 성실하게, 약속은 꼭 지키는 너와 닮았어.', ref: '다니엘 6장', avatar: 'daniel' },
+    ISTJ: { name: '노아', title: '묵묵히 끝까지 순종하는 사람', desc: '비 한 방울 없던 때에도 말씀대로 오랜 시간 방주를 지었어. 맡은 일을 꾸준히, 끝까지 해내는 너와 닮았어.', ref: '창세기 6장', avatar: 'noah' },
     ISFJ: { name: '룻', title: '조용하고 따뜻한 헌신', desc: '시어머니 곁을 떠나지 않고 묵묵히 이삭을 주웠어. 티 내지 않고 곁을 지켜 주는 너처럼.', ref: '룻기 1~2장', avatar: 'ruth' },
-    INFJ: { name: '사무엘', title: '하나님 음성에 귀 기울이는 사람', desc: '어린 시절 "말씀하옵소서, 듣겠나이다" 하고 귀를 기울였어. 깊이 생각하고 마음을 잘 읽는 너와 닮았어.', ref: '사무엘상 3장', avatar: 'samuel' },
-    INTJ: { name: '요셉', title: '꿈을 품고 길을 준비하는 사람', desc: '어려움 속에서도 꿈을 놓지 않고 7년 흉년을 미리 대비했어. 큰 그림을 그리고 계획하는 너처럼.', ref: '창세기 41장', avatar: 'joseph' },
-    ISTP: { name: '노아', title: '묵묵히 손으로 순종하는 사람', desc: '말보다 행동으로, 오랜 시간 방주를 만들었어. 조용하지만 손재주 좋고 해내는 너와 닮았어.', ref: '창세기 6장', avatar: 'noah' },
-    ISFP: { name: '다윗', title: '노래하는 목동', desc: '들판에서 양을 치며 하나님을 노래했어. 감성이 풍부하고 마음을 솔직하게 표현하는 너처럼.', ref: '시편 23편', avatar: 'david' },
-    INFP: { name: '요한', title: '사랑을 전한 제자', desc: '예수님 품에 기대어 사랑을 가장 많이 이야기한 제자야. 마음이 깊고 진심을 소중히 여기는 너와 닮았어.', ref: '요한일서 4장', avatar: 'john' },
-    INTP: { name: '솔로몬', title: '지혜를 구한 사람', desc: '부나 힘보다 지혜를 구했어. 궁금한 게 많고 깊이 파고드는 너처럼.', ref: '열왕기상 3장', avatar: 'solomon' },
-    ESTP: { name: '여호수아', title: '강하고 담대한 행동파', desc: '"강하고 담대하라"는 말씀을 붙들고 가장 먼저 앞장섰어. 도전 앞에서 바로 움직이는 너와 닮았어.', ref: '여호수아 1장', avatar: 'joshua' },
-    ESFP: { name: '미리암', title: '기쁨으로 찬양하는 사람', desc: '홍해를 건넌 뒤 소고를 들고 모두와 함께 춤추며 찬양했어. 분위기를 밝게 만드는 너처럼.', ref: '출애굽기 15장', avatar: 'miriam' },
-    ENFP: { name: '베드로', title: '뜨겁고 솔직한 열정', desc: '"오라" 하시자 배에서 물 위로 뛰어내렸어. 넘어져도 다시 일어나는 열정이 너와 닮았어.', ref: '마태복음 14장', avatar: 'peter' },
-    ENTP: { name: '바울', title: '새 길을 여는 개척자', desc: '처음 가 보는 도시마다 복음을 들고 사람들과 토론했어. 아이디어 넘치고 새로운 걸 시도하는 너처럼.', ref: '사도행전 17장', avatar: 'paul' },
     ESTJ: { name: '느헤미야', title: '함께 성벽을 세우는 리더', desc: '무너진 성벽을 사람들과 나눠 맡아 52일 만에 다시 세웠어. 일을 정리하고 끝까지 이끄는 너와 닮았어.', ref: '느헤미야 4~6장', avatar: 'nehemiah' },
     ESFJ: { name: '마르다', title: '정성으로 섬기는 사람', desc: '예수님을 집에 모시고 정성껏 대접했어. 다른 사람을 챙기고 모임을 따뜻하게 만드는 너처럼.', ref: '누가복음 10장', avatar: 'martha' },
-    ENFJ: { name: '바나바', title: '위로와 격려의 사람', desc: '이름 뜻이 "위로의 아들"이야. 아무도 믿지 않던 바울 곁에 서 준 것처럼, 친구를 세워 주는 너와 닮았어.', ref: '사도행전 9장', avatar: 'barnabas' },
-    ENTJ: { name: '모세', title: '백성을 이끈 지도자', desc: '두려웠지만 하나님을 의지해 이스라엘을 이끌고 광야를 지났어. 목표를 향해 사람들을 이끄는 너처럼.', ref: '출애굽기 3~14장', avatar: 'moses' }
+    ISTP: { name: '삼손', title: '말보다 몸으로 부딪치는 사람', desc: '위기 앞에서 생각보다 먼저 몸이 움직였어. 넘어진 뒤에도 마지막에 다시 하나님께 부르짖었지. 조용하지만 실전에 강한 너와 닮았어.', ref: '사사기 15~16장', avatar: 'samson' },
+    ISFP: { name: '마리아', title: '말씀을 마음에 품는 사람', desc: '천사의 말에 "말씀대로 이루어지기를" 하고 받아들이고, 일어난 일을 마음에 오래 새겼어. 조용히 깊게 느끼는 너처럼.', ref: '누가복음 1~2장', avatar: 'mary' },
+    ESTP: { name: '여호수아', title: '강하고 담대한 행동파', desc: '"강하고 담대하라"는 말씀을 붙들고 가장 먼저 앞장섰어. 도전 앞에서 바로 움직이는 너와 닮았어.', ref: '여호수아 1장', avatar: 'joshua' },
+    ESFP: { name: '미리암', title: '기쁨으로 찬양하는 사람', desc: '홍해를 건넌 뒤 소고를 들고 모두와 함께 춤추며 찬양했어. 분위기를 밝게 만드는 너처럼.', ref: '출애굽기 15장', avatar: 'miriam' },
+    INFJ: { name: '다니엘', title: '흔들리지 않는 기도의 사람', desc: '위험한 상황에서도 늘 하던 대로 창문을 열고 기도했어. 속은 깊고 마음의 중심이 단단한 너와 닮았어.', ref: '다니엘 6장', avatar: 'daniel' },
+    INFP: { name: '다윗', title: '마음을 노래하는 목동', desc: '들판에서 양을 치며 기쁨도 슬픔도 솔직하게 시로 고백했어. 감성이 풍부하고 진심을 소중히 여기는 너처럼.', ref: '시편 23편', avatar: 'david' },
+    ENFJ: { name: '에스더', title: '공동체를 위해 용기 낸 사람', desc: '"죽으면 죽으리라" 하고 백성을 위해 왕 앞에 나아갔어. 사람들을 품고 함께 움직이게 하는 너와 닮았어.', ref: '에스더 4장', avatar: 'esther' },
+    ENFP: { name: '베드로', title: '뜨겁고 솔직한 열정', desc: '"오라" 하시자 배에서 물 위로 뛰어내렸어. 넘어져도 다시 일어나는 열정이 너와 닮았어.', ref: '마태복음 14장', avatar: 'peter' },
+    INTJ: { name: '바울', title: '큰 그림을 그리는 전략가', desc: '여러 도시를 잇는 선교 여행을 계획하고, 교회들에 깊이 있는 편지를 써 보냈어. 생각을 구조로 세우는 너처럼.', ref: '사도행전 13~14장', avatar: 'paul' },
+    INTP: { name: '솔로몬', title: '지혜를 구한 사람', desc: '부나 힘보다 지혜를 구했어. 궁금한 게 많고 깊이 파고드는 너처럼.', ref: '열왕기상 3장', avatar: 'solomon' },
+    ENTJ: { name: '모세', title: '백성을 이끈 지도자', desc: '두려웠지만 하나님을 의지해 이스라엘을 이끌고 광야를 지났어. 목표를 향해 사람들을 이끄는 너처럼.', ref: '출애굽기 3~14장', avatar: 'moses' },
+    ENTP: { name: '야곱', title: '끝까지 붙잡고 씨름하는 사람', desc: '머리 회전이 빨라 늘 새 길을 찾았고, 얍복 강가에서는 축복해 주시기까지 하나님을 놓지 않았어. 질문 많고 포기 모르는 너와 닮았어.', ref: '창세기 32장', avatar: 'jacob' }
   };
   const MBTI_IVF_URL = 'https://ivf.or.kr/mbti/';
 

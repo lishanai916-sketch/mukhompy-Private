@@ -434,9 +434,10 @@ textarea.lined {
 .vis-pick .chip { flex-direction: column; text-align: center; min-height: 54px; justify-content: center; }
 
 /* 성경인물 픽셀 캐릭터 */
-.px-char { image-rendering: pixelated; display: inline-block; vertical-align: middle; }
-.avatar-box .px-char { width: 78%; height: 78%; }
-.gb-who .px-char { margin-top: -3px; }
+.char-img { display: inline-block; vertical-align: middle; object-fit: contain; image-rendering: auto; }
+.avatar-box .char-img { width: 92%; height: 92%; }
+.gb-who .char-img { margin-top: -3px; }
+.miniroom svg image { image-rendering: auto; }
 @media (max-width: 420px) { .topbar .hompy-title { white-space: normal; font-size: .9rem; text-align: right; line-height: 1.2; } }
 
 /* 이번 주 설교 */
@@ -468,3 +469,56 @@ textarea.lined {
 .read-badge { margin-top: 6px; font-weight: 700; background: var(--mint); border-radius: 6px; padding: 4px 8px; display: inline-block; }
 @media (max-width: 759px) { .profile .mini-cal { display: none; } .m-only .mini-cal { border-top: none; margin: 0; padding: 0; } }
 @media (min-width: 760px) { .m-only { display: none !important; } }
+
+/* ---------- 교회력 절기 테마 (js/seasons.js, js/church.js season) ----------
+ * 바깥(배경·프레임·탭)은 절기 색, 안쪽 종이는 그대로 → 다크 모드에서도 읽기 좋게 */
+:root[data-lit="purple"] { --bg: #3d2f6b; --bg2: #5b4a92; --dot: rgba(255,255,255,.55); --frame: #6b4fa0; --frame-dark: #3a2766; --tab: #5a3f93; --tab-ink: #fff; --title: #6b4fa0; --count: #d4a017; }
+:root[data-lit="white"] { --bg: #efe6cf; --bg2: #fbf7ea; --dot: rgba(212,160,23,.35); --frame: #d9c38a; --frame-dark: #9c7a1c; --tab: #b8912a; --tab-ink: #fff; --title: #9c7a1c; --count: #c0392b; }
+:root[data-lit="gold"] { --bg: #f3dfa2; --bg2: #fff8e3; --dot: rgba(255,255,255,.7); --frame: #e2b33c; --frame-dark: #9c7a1c; --tab: #c9971f; --tab-ink: #fff; --title: #9c7a1c; --count: #c0392b; }
+:root[data-lit="green"] { --bg: #2f6b45; --bg2: #4a8a5f; --dot: rgba(255,255,255,.35); --frame: #4f9a5f; --frame-dark: #2a5a37; --tab: #2e7d4f; --tab-ink: #fff; --title: #2e7d4f; --count: #e2403a; }
+:root[data-lit="red"] { --bg: #7a1f1f; --bg2: #a33a2c; --dot: rgba(255,200,120,.4); --frame: #c8322b; --frame-dark: #7a1414; --tab: #b32b25; --tab-ink: #fff; --title: #b32b25; --count: #f1c40f; }
+:root[data-lit="passion"] { --bg: #3f1d3a; --bg2: #6b2d4f; --dot: rgba(255,255,255,.3); --frame: #7d2a5e; --frame-dark: #451534; --tab: #8e2b3f; --tab-ink: #fff; --title: #7d2a5e; --count: #e2403a; }
+:root[data-lit="black"] { --bg: #1b1b1b; --bg2: #333; --dot: rgba(255,255,255,.15); --frame: #3a3a3a; --frame-dark: #111; --tab: #2a2a2a; --tab-ink: #eee; --title: #444; --count: #ccc; }
+/* 성탄: 바깥은 빨강·초록, 페이지 안은 흰색·금색 */
+:root[data-lit="christmas"] { --bg: #1d5a42; --bg2: #2c7656; --dot: rgba(255,255,255,.7); --frame: #b8322e; --frame-dark: #7c1d1a; --tab: #23744f; --tab-ink: #fff; --title: #b8322e; --count: #c8102e; }
+:root[data-lit="christmas"]:not([data-theme="dark"]) { --paper: #ffffff; --paper2: #fffaf0; --line: #e9d9a6; --accent: #c9971f; --accent-ink: #fff; --yellow: #fff4cf; --sky: #fffaf0; --link: #9c7a1c; --acorn: #b8860b; }
+@media (prefers-color-scheme: dark) {
+  :root[data-lit="christmas"]:not([data-theme="light"]) { --paper: #1a2230; --paper2: #202a3b; --line: #5a4a22; --accent: #e2b33c; --accent-ink: #1a1208; --link: #f0cf6b; }
+}
+:root[data-lit="christmas"] .main, :root[data-lit="christmas"] .profile { border-color: #d4af37; }
+:root[data-lit] .hompy::before { border-color: rgba(255,214,102,.75); }
+:root[data-lit="white"] .hompy::before, :root[data-lit="gold"] .hompy::before { border-color: rgba(255,255,255,.85); }
+:root[data-lit="white"] .topbar, :root[data-lit="gold"] .topbar { color: #5a4210; }
+:root[data-lit="christmas"] .hompy::after {
+  content: ''; position: absolute; left: 14px; right: 14px; top: -7px; height: 12px; pointer-events: none;
+  background: radial-gradient(circle, #ffd166 3px, transparent 3.5px) 0 0 / 28px 12px,
+              radial-gradient(circle, #ff6b6b 3px, transparent 3.5px) 14px 0 / 28px 12px;
+}
+:root[data-lit] .tab[aria-current="page"] { border-top: 3px solid #d4a017; }
+.season-pill { background: #fff3c4 !important; color: #4a2c00 !important; border: 1px solid #b8860b !important; font-weight: 700; text-decoration: none; padding: 1px 8px; border-radius: 99px; white-space: nowrap; }
+.mr-season { display: block; padding: 6px 10px; font-size: .78rem; background: var(--yellow); color: var(--ink); text-decoration: none; border-top: 1px solid var(--line); line-height: 1.45; }
+.season-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.season-table th, .season-table td { border: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; }
+.season-table th { background: var(--paper2); }
+.season-table tr.now td { background: var(--yellow); }
+.season-table .sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #888; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.table-wrap { overflow-x: auto; }
+/* 대림절·성탄: 눈 내리는 배경 (움직임 줄이기 설정이면 멈춤) */
+:root[data-season="advent"] body::before, :root[data-season="christmas"] body::before {
+  content: ''; position: fixed; inset: -200px 0 0 0; pointer-events: none; z-index: 0; opacity: .7;
+  background-image:
+    radial-gradient(2.5px 2.5px at 20px 30px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 90px 120px, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 160px 60px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 230px 170px, #fff 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 50px 190px, #fff 50%, transparent 51%);
+  background-size: 260px 200px;
+  animation: mh-snow 14s linear infinite;
+}
+:root[data-season] .desk { position: relative; z-index: 1; }
+@keyframes mh-snow { from { transform: translateY(0); } to { transform: translateY(200px); } }
+@media (prefers-reduced-motion: reduce) { :root[data-season] body::before { animation: none; } }
+@media print { :root[data-season] body::before { display: none; } }
+:root[data-lit="purple"] .footer-note, :root[data-lit="green"] .footer-note, :root[data-lit="red"] .footer-note, :root[data-lit="passion"] .footer-note, :root[data-lit="black"] .footer-note, :root[data-lit="christmas"] .footer-note { color: #f3eefc; }
+:root[data-lit="purple"] .footer-note a, :root[data-lit="green"] .footer-note a, :root[data-lit="red"] .footer-note a, :root[data-lit="passion"] .footer-note a, :root[data-lit="black"] .footer-note a, :root[data-lit="christmas"] .footer-note a { color: #ffe08a; }
+.sermon-points { margin: 4px 0 0; padding-left: 1.4em; display: grid; gap: 2px; }
