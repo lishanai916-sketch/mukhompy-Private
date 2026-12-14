@@ -430,13 +430,13 @@
   }
   function sermonCard(s) {
     if (!s) return '';
-    const pts = (s.body || []).filter(([k, t]) => k === 'h' && /^(첫째|둘째|셋째)/.test(t)).map(([, t]) => t);
+    const pts = s.points || (s.body || []).filter(([k, t]) => k === 'h' && /^(첫째|둘째|셋째)/.test(t)).map(([, t]) => t);
     return `<div class="card sermon-card">
       <div class="row between"><span class="tiny"><b>🕯️ 이번 주 설교</b> · ${esc(s.week)} ${esc(s.candle)}</span><span class="tiny muted">${prettyDate(s.date)}</span></div>
       <div class="sermon-title">${esc(s.title)}</div>
       <div class="small">📖 ${esc(s.passage || '')}${s.linked ? ` · ${esc(s.linked)}` : ''}</div>
       <div class="sermon-key">${esc(s.key || '')}</div>
-      ${pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => `<li>${esc(t.replace(/^(첫째|둘째|셋째),\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
+      ${pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => { const [h, ...r] = t.replace(/^(첫째|둘째|셋째),\s*/, '').split(' — '); return `<li><b>${esc(h)}</b>${r.length ? `<br><span class="muted">${esc(r.join(' — '))}</span>` : ''}</li>`; }).join('')}</ol></div>` : ''}
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
     </div>`;
   }
@@ -444,7 +444,7 @@
     const s = (SM.sermons || []).find(x => x.date === r.params.get('d')) || sermonFor(todayStr());
     if (!s) return '<p>설교가 아직 없어요.</p>';
     const body = (s.body || []).map(([k, t]) => k === 'h' ? `<h3 class="sermon-h">${esc(t)}</h3>` : k === 'q' ? `<blockquote class="sermon-q">${esc(t)}</blockquote>` : `<p class="sermon-p">${esc(t)}</p>`).join('');
-    const sl = s.slides;
+    const sl = s.slides; const pr = s.preached;
     return `<div class="stack">
       <a class="small" href="#/home">← 홈으로</a>
       <div class="tiny muted">${esc(SM.series || '')}</div>
@@ -455,6 +455,7 @@
         <div class="sermon-key">${esc(s.key || '')}</div>
         <span class="tiny muted">${esc(SM.preacher || '')} · 주중에 주일 말씀을 다시 떠올려 봐</span>
       </div>
+      ${pr ? `<div class="card sky stack small"><b>⛪ ${esc(pr.title)}</b><span>함께 읽은 본문: ${pr.passages.map(esc).join(', ')}</span><span>${esc(pr.recap)}</span><ol style="margin:0;padding-left:18px;display:grid;gap:4px">${pr.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>💡 ${esc(pr.joy)}</span><span>${pr.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
       ${sl ? `<div class="card sky stack small"><b>🖼️ ${esc(sl.title)}</b><span>함께 읽은 본문: ${sl.passages.map(esc).join(', ')}</span><ol style="margin:0;padding-left:18px">${sl.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>${sl.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
       <h3 class="sermon-h">📝 설교 원고</h3>
       <div class="sermon-body">${body}</div>
