@@ -113,7 +113,7 @@ a { color: var(--link); }
 
 /* 탭: 모바일은 위쪽 가로, 넓은 화면은 오른쪽 세로 */
 .tabs {
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;
 }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
@@ -409,3 +409,25 @@ textarea.lined {
 }
 
 .book.solo::after { display: none; }
+
+/* MBTI 성경인물 테스트 */
+.mbti-progress { height: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper2); overflow: hidden; }
+.mbti-progress span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.mbti-opt { min-height: 58px; white-space: normal; text-align: center; line-height: 1.4; }
+.mbti-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mbti-types .chip { justify-content: center; }
+.mbti-result { text-align: center; }
+.mbti-avatar { font-size: 64px; line-height: 1.2; margin-top: 6px; }
+.mbti-type { display: inline-block; font-weight: 700; letter-spacing: 2px; border: 2px solid var(--accent); border-radius: 6px; padding: 0 8px; background: var(--paper); }
+.avatar-pick + .btn { margin-top: 8px; }
+
+/* 묵상 나눔 게시판 */
+.post { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); padding: 10px 12px; }
+.post.secret { background: var(--pink); border-style: dashed; }
+.post-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.post-head > div { flex: 1; min-width: 0; }
+.post-av { font-size: 28px; line-height: 1; }
+.post-text { white-space: pre-wrap; word-break: break-word; margin-top: 6px; font-size: .95rem; }
+.secret-pill { border-color: var(--danger); color: var(--danger); }
+.vis-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.vis-pick .chip { flex-direction: column; text-align: center; min-height: 54px; justify-content: center; }
