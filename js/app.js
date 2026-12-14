@@ -1377,7 +1377,7 @@
         <div class="k-light" aria-hidden="true"><i></i></div>
         <div class="k-clock" data-kclock role="timer" aria-live="off">${fmtClock(kElapsed())}</div>
         <div class="k-state small">${running ? '하나님 앞에 머무는 중…' : paused ? '잠깐 멈춤' : '흘러가는 시간 속에서 잠시 멈춰, 하나님 앞에 머물러 볼까?'}</div>
-        ${running ? `<div class="k-key small">${esc(p.key)}</div>` : ''}
+        ${running ? `<div class="k-key small">하나님의 시간 속으로 · God's time</div>` : ''}
         <div class="row" style="justify-content:center">
           ${!t ? '<button class="btn primary" data-k="start">▶ 카이로스 시작</button>' : ''}
           ${running ? '<button class="btn" data-k="pause">❚❚ 잠깐 멈춤</button>' : ''}
@@ -1487,7 +1487,7 @@
         <div class="f-clock" data-kclock role="timer" aria-live="off">${fmtClock(kElapsed())}</div>
         <div class="f-state">${running ? '하나님 앞에 머무는 중…' : '잠깐 멈춤'}</div>
         ${leftWhileRunning && !running ? '<div class="f-note">다른 앱으로 나가서 타이머를 멈췄어. 준비되면 계속해.</div>' : ''}
-        <div class="f-key">“${esc(p.key)}”<br><small>${esc(p.ref || '')}</small></div>
+        <div class="f-key">하나님의 시간 속으로<br><small>God's time</small></div>
         <a class="btn small" data-f="word" href="${p.url}" target="_blank" rel="noopener">📖 오늘 말씀 읽기 ↗</a>
         <div class="f-today">오늘 머문 시간 <b data-ktoday>${fmtDur(kTodaySec())}</b></div>
       </div>
@@ -1826,9 +1826,9 @@
       ${w ? `<div class="card sky stack">
         <span class="small">이번 주 말씀 주제: <b>${esc(w.theme)}</b><br><span class="tiny muted">오늘의 말씀: ${esc(wp.title)} (${esc(wp.ref)})</span></span>
         <div class="player" id="player">${praisePlaying && song && song.yt
-          ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(song.yt)}?autoplay=1&rel=0&playsinline=1" title="${esc(song.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+          ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(song.yt)}?autoplay=1&rel=0&playsinline=1${song.list ? '&list=' + encodeURIComponent(song.list) : ''}" title="${esc(song.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
           : `<button class="player-cover" id="play-btn" aria-label="${song ? esc(song.title) + ' 재생' : '재생'}"><span class="pc-ico">▶</span><span><b>${song ? esc(song.title) : ''}</b><br><span class="small">${song ? esc(song.artist) : ''}</span></span></button>`}</div>
-        ${song ? `<div class="row between"><span class="small">${esc(song.note || '')}</span><span class="row">${w.songs.length > 1 ? '<button class="btn small" id="next-song">다음 곡 ⏭</button>' : ''}${song.yt ? `<a class="btn small ghost" href="https://www.youtube.com/watch?v=${encodeURIComponent(song.yt)}" target="_blank" rel="noopener">유튜브에서 열기 ↗</a>` : ''}</span></div>` : ''}
+        ${song ? `<div class="row between"><span class="small">${esc(song.note || '')}</span><span class="row">${w.songs.length > 1 ? '<button class="btn small" id="next-song">다음 곡 ⏭</button>' : ''}${song.yt ? `<a class="btn small ghost" href="${song.url && /^https:\/\/(www\.)?youtube\.com\//.test(song.url) ? esc(song.url) : 'https://www.youtube.com/watch?v=' + encodeURIComponent(song.yt)}" target="_blank" rel="noopener">유튜브에서 열기 ↗</a>` : ''}</span></div>` : ''}
         <div class="w-label">📃 이번 주 플레이리스트</div>
         <ol class="playlist">${w.songs.map((sg, i) => `<li><button class="${i === praiseSong ? 'on' : ''}" data-song="${i}">${i === praiseSong && praisePlaying ? '🔊' : '🎵'} ${esc(sg.title)} <span class="muted small">· ${esc(sg.artist)}</span></button></li>`).join('')}</ol>
         ${P.length > 1 ? `<div class="chips">${P.map((x, i) => `<button class="chip" data-week="${i}" aria-pressed="${i === praiseWeek}">${esc(x.from.slice(5).replace('-', '/'))} 주</button>`).join('')}</div>` : ''}
