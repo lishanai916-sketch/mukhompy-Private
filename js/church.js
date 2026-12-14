@@ -75,6 +75,13 @@ window.MH_CHURCH = {
         { title: '예수 예수', artist: '마커스워십', yt: 'GjIyj14ssao', note: '그 이름을 부르는 것만으로도 충분한 날' },
         { title: '우리의 예배는', artist: '어노인팅', yt: 'NrsAyRGNukM', note: '삶 전체로 드리는 예배' }
       ]
+    },
+    {
+      from: '2026-12-14', to: '2026-12-20', theme: '기쁨의 촛불 · 하나님의 시간 속으로',
+      songs: [
+        // 담당자가 고른 이번 주 찬양 (유튜브 재생목록). list 가 있으면 이어서 재생돼요.
+        { title: '이번 주 찬양 모음', artist: '청소년부 추천', yt: 'zdRzY1rbc7Y', list: 'RDzdRzY1rbc7Y', url: 'https://youtube.com/playlist?list=RDzdRzY1rbc7Y&playnext=1&si=YD0ifNZ9G2tX60xz', note: '대림절 셋째 주, 하나님이 주시는 기쁨을 노래해요' }
+      ]
     }
   ]
 };

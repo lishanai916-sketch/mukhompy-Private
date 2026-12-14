@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.0';
+  const VERSION = '1.7.2';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -71,7 +71,8 @@
   function planByDay(day) { const i = ((day - 1) % D.PLAN.length + D.PLAN.length) % D.PLAN.length; return Object.assign({ day: i + 1, url: `${D.PLAN_URL}/day/${i + 1}` }, D.PLAN[i]); }
   function planFor(dateStr) { return planByDay(planIndex(dateStr) + 1); }
   function bibleUrl(book, ch) {
-    return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${encodeURIComponent(book)}&chap=${encodeURIComponent(ch)}`;
+    // YouVersion(bible.com) 새번역(142, RNKSV). 휴대폰에 성경 앱이 있으면 앱으로 열려
+    return `https://www.bible.com/ko/bible/142/${encodeURIComponent(String(book).toUpperCase())}.${encodeURIComponent(ch)}.RNKSV`;
   }
   const FIG_NAME = {}; Object.values(D.MBTI_FIGURES).forEach(f => { FIG_NAME[f.avatar] = f.name; });
   // 성경인물 캐릭터 그림 (img/chars/키.webp). 예전 캐릭터 키는 비슷한 인물로 바꿔서 보여 줌
@@ -329,10 +330,13 @@
 
   const TABS = [
     { id: 'home', label: '홈', ico: '🏠' },
-    { id: 'qt', label: '카이로스', ico: '⏳' },
-    { id: 'diary', label: '다이어리', ico: '📅' },
-    { id: 'share', label: '나눔·통독', ico: '📝' },
-    { id: 'church', label: '공동체', ico: '⛪' },
+    { id: 'church', label: 'Youth 소식', ico: '📢' },
+    { id: 'message', label: 'Message', ico: '🕯️' },
+    { id: 'qt', label: '카이로스QT', ico: '⏳' },
+    { id: 'diary', label: '동행일기', ico: '📅' },
+    { id: 'share', label: '은혜나눔', ico: '📝' },
+    { id: 'read', label: '성경통독', ico: '📚' },
+    { id: 'praise', label: '찬양플리', ico: '🎵' },
     { id: 'guest', label: '방명록', ico: '💌' },
     { id: 'settings', label: '설정', ico: '⚙️' }
   ];
@@ -358,12 +362,12 @@
 
     const views = {
       home: [viewHome, mountHome], qt: [viewQt, mountQt], diary: [viewDiary, mountDiary],
-      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [viewShare, mountShare], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
+      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [r => { shareKind = 'qt'; return viewShare(r); }, mountShare], read: [r => { shareKind = 'read'; return viewShare(r); }, mountShare], message: [viewMessage, null], praise: [viewPraise, mountChurch], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
       help: [() => `<h2 class="sec-title">도움이 필요할 때</h2>${helpHtml()}`, null],
       privacy: [viewPrivacy, null], season: [viewSeason, null]
     };
     const v = views[r.name] || views.home;
-    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : (r.name === 'sermon' || r.name === 'season') ? 'home' : r.name, v[0](r));
+    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name === 'sermon' ? 'message' : r.name === 'season' ? 'home' : r.name, v[0](r));
     mountShell();
     if (v[1]) v[1]($('#main'), r);
   }
@@ -381,7 +385,7 @@
     const todayMood = te ? moodOf(te.mood) : (S.draft && S.draft.date === todayStr() && S.draft.mood ? moodOf(S.draft.mood) : null);
     return `<div class="hompy">
       <div class="topbar">
-        <div class="counter">${seasonPill()}<span>TODAY <b>${st.todayDone ? 1 : 0}</b></span><span>TOTAL <b>${st.total}</b></span>${S.timer && active !== 'qt' ? `<a class="k-pill" href="#/qt">⏳ <span data-kclock>${fmtClock(kElapsed())}</span></a>` : ''}</div>
+        <div class="counter">${seasonPill()}${bgmPill()}<span>TODAY <b>${st.todayDone ? 1 : 0}</b></span><span>TOTAL <b>${st.total}</b></span>${S.timer && active !== 'qt' ? `<a class="k-pill" href="#/qt">⏳ <span data-kclock>${fmtClock(kElapsed())}</span></a>` : ''}</div>
         <div class="hompy-title">사랑하는교회 청소년 홈피</div>
       </div>
       <div class="book">
@@ -440,7 +444,7 @@
     const past = list.filter(s => s.date <= ds);
     return past.length ? past[past.length - 1] : list[0];
   }
-  function sermonCard(s) {
+  function sermonCard(s, full) {
     if (!s) return '';
     const pts = s.points || (s.body || []).filter(([k, t]) => k === 'h' && /^(첫째|둘째|셋째)/.test(t)).map(([, t]) => t);
     return `<div class="card sermon-card">
@@ -448,10 +452,11 @@
       <div class="sermon-title">${esc(s.title)}</div>
       <div class="small">📖 ${esc(s.passage || '')}${s.linked ? ` · ${esc(s.linked)}` : ''}</div>
       <div class="sermon-key">${esc(s.key || '')}</div>
-      ${pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => { const [h, ...r] = t.replace(/^(첫째|둘째|셋째),\s*/, '').split(' — '); return `<li><b>${esc(h)}</b>${r.length ? `<br><span class="muted">${esc(r.join(' — '))}</span>` : ''}</li>`; }).join('')}</ol></div>` : ''}
-      ${s.preached && s.preached.joy ? `<div class="small">💡 ${esc(s.preached.joy.replace(/^한 줄 요약:\s*/, ''))}</div>` : ''}
-      ${s.preached && s.preached.study ? `<details class="word-study small"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${s.preached.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+      ${full && pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => { const [h, ...r] = t.replace(/^(첫째|둘째|셋째),\s*/, '').split(' — '); return `<li><b>${esc(h)}</b>${r.length ? `<br><span class="muted">${esc(r.join(' — '))}</span>` : ''}</li>`; }).join('')}</ol></div>` : ''}
+      ${full && s.preached && s.preached.joy ? `<div class="small">💡 ${esc(s.preached.joy.replace(/^한 줄 요약:\s*/, ''))}</div>` : ''}
+      ${full && s.preached && s.preached.study ? `<details class="word-study small"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${s.preached.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
+      ${full ? '' : `<a class="btn small" href="#/message" style="align-self:flex-start">🕯️ Message에서 설교 핵심 보기 →</a>`}
     </div>`;
   }
   function viewSermon(r) {
@@ -460,7 +465,7 @@
     const body = (s.body || []).map(([k, t]) => k === 'h' ? `<h3 class="sermon-h">${esc(t)}</h3>` : k === 'q' ? `<blockquote class="sermon-q">${esc(t)}</blockquote>` : `<p class="sermon-p">${esc(t)}</p>`).join('');
     const sl = s.slides; const pr = s.preached;
     return `<div class="stack">
-      <a class="small" href="#/home">← 홈으로</a>
+      <a class="small" href="#/message">← Message 목록</a>
       <div class="tiny muted">${esc(SM.series || '')}</div>
       <h2 class="sec-title">🕯️ ${esc(s.week)} · ${esc(s.candle)} <small>${prettyDate(s.date)}</small></h2>
       <div class="card yellow stack">
@@ -475,7 +480,7 @@
       <div class="sermon-body">${body}</div>
       ${(s.words || []).length ? `<details class="card paper small"><summary><b>원어 포인트</b></summary><ul style="margin:6px 0 0;padding-left:18px">${s.words.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
       ${(s.questions || []).length ? `<div class="card mint stack"><b>💬 나눔 질문</b><ol style="margin:0;padding-left:18px">${s.questions.map(q => `<li class="small">${esc(q)}</li>`).join('')}</ol>
-        <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 나눔에 내 생각 올리기</a></div>` : ''}
+        <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a></div>` : ''}
       ${s.card ? `<div class="card yellow small">✅ <b>이번 주 실천 카드</b><br>${esc(s.card)}</div>` : ''}
       <h3 class="sermon-h">시리즈 설교</h3>
       <div class="chips">${(SM.sermons || []).map(x => `<a class="chip" href="#/sermon?d=${x.date}" aria-pressed="${x.date === s.date}">${esc(x.week.replace('대림절 ', ''))} · ${esc(x.title)}</a>`).join('')}</div>
@@ -545,14 +550,14 @@
     const e = S.entries[from] || S.entries[todayStr()];
     const plan = planFor(todayStr());
     return `<div class="stack">
-      <h2 class="sec-title">📝 청소년부 나눔 게시판</h2>
+      <h2 class="sec-title">${shareKind === 'read' ? '📚 성경통독' : '📝 은혜나눔'} 게시판</h2>
       <div class="chips kind-pick" role="tablist">
-        <button type="button" class="chip" data-kind="qt" aria-pressed="${shareKind === 'qt'}">✍️ 묵상 나눔</button>
-        <button type="button" class="chip" data-kind="read" aria-pressed="${shareKind === 'read'}">📚 성경통독 인증</button>
+        <a class="chip" href="#/share" aria-pressed="${shareKind === 'qt'}">✍️ 은혜나눔</a>
+        <a class="chip" href="#/read" aria-pressed="${shareKind === 'read'}">📚 성경통독 인증</a>
       </div>
       ${shareKind === 'qt'
         ? `<div class="card paper small">오늘 말씀 <b>${esc(plan.ref)}</b> · ${esc(plan.title)}<br>묵상을 올리고 친구들의 나눔을 읽어 봐. <b>공개글</b>은 청소년부 친구들 모두에게, <b>비밀글</b>은 선생님(관리자)에게만 보여.</div>`
-        : (() => { const nx = nextRead(); const tot = readTotal(); return `<div class="card mint small stack"><span>📚 <b>성경통독</b> · 오늘 읽은 범위를 올리고 친구들과 서로 응원해. 본문은 대한성서공회 온라인 성경 링크로 읽어.</span>
+        : (() => { const nx = nextRead(); const tot = readTotal(); return `<div class="card mint small stack"><span>📚 <b>성경통독</b> · 오늘 읽은 범위를 올리고 친구들과 서로 응원해. ‘이어 읽기’를 누르면 성경 앱(YouVersion)에서 그 장이 열려. 읽고 돌아와서 인증해 줘.</span>
           <span>내 통독 진도 <b>${tot}</b> / 1189장 (${(tot / 11.89).toFixed(1)}%)</span><div class="read-bar"><span style="width:${Math.min(100, tot / 11.89)}%"></span></div>
           <a class="btn small" href="${bibleUrl(nx.b, nx.ch)}" target="_blank" rel="noopener" style="align-self:flex-start">📖 이어 읽기: ${esc(BOOK[nx.b].n)} ${nx.ch}장 ↗</a></div>`; })()}
       <div class="card">
@@ -939,8 +944,8 @@
         <div class="stat"><b>${st.month}</b><span>이번 달</span></div>
       </div>
       <a class="btn block" href="#/walk">✝️ 오늘의 예수동행 일기 ${S.walk[today] ? `(순간 ${S.walk[today].moments.length}개)` : '쓰기'}</a>
-      <h2 class="sec-title">⛪ 공동체 소식 <a class="small" href="#/church">전체 보기</a></h2>
-      ${(C.praise || []).length ? `<a class="card sky small" href="#/church" style="text-decoration:none;color:inherit">🎵 이번 주 찬양: <b>${esc(((C.praise[currentPraiseIndex()] || {}).songs || []).map(x => x.title).join(' · '))}</b></a>` : ''}
+      <h2 class="sec-title">📢 Youth 소식 <a class="small" href="#/church">전체 보기</a></h2>
+      ${(C.praise || []).length ? `<a class="card sky small" href="#/praise" style="text-decoration:none;color:inherit">🎵 이번 주 찬양: <b>${esc(((C.praise[currentPraiseIndex()] || {}).songs || []).map(x => x.title).join(' · '))}</b></a>` : ''}
       ${upcoming(3).map(eventItem).join('')}
       <h2 class="sec-title">최근 방명록 <a class="small" href="#/guest">전체 보기</a></h2>
       ${recent.length ? recent.map(g => gbItem(g)).join('') : `<div class="card paper small center">아직 방명록이 비어 있어.<br><button class="btn small" data-share-hompy style="margin-top:8px">💌 친구에게 응원받기 링크 보내기</button></div>`}
@@ -1078,7 +1083,7 @@
       ${e.apply ? `<div class="card yellow">📝 오늘의 다짐<br><b>${esc(e.apply)}</b></div>` : ''}
       <div class="stat-grid"><div class="stat"><b>${st.cur}</b><span>연속 기록</span></div><div class="stat"><b>${st.total}</b><span>전체 묵상</span></div><div class="stat"><b>${plantSvg(st.total).name}</b><span>내 화분</span></div></div>
       <div class="row" style="justify-content:center"><a class="btn" href="#/diary">📅 달력 보기</a><a class="btn primary" href="#/home">🏠 미니룸 가기</a></div>
-      <a class="btn" href="#/share?from=${e.date}">📝 청소년부 묵상 나눔에 올리기</a>
+      <a class="btn" href="#/share?from=${e.date}">📝 은혜나눔에 올리기</a>
       <button class="btn ghost small" data-share-hompy>💌 친구에게 응원받기 링크 보내기</button>
     </div>`;
   }
@@ -1377,7 +1382,7 @@
         <div class="k-light" aria-hidden="true"><i></i></div>
         <div class="k-clock" data-kclock role="timer" aria-live="off">${fmtClock(kElapsed())}</div>
         <div class="k-state small">${running ? '하나님 앞에 머무는 중…' : paused ? '잠깐 멈춤' : '흘러가는 시간 속에서 잠시 멈춰, 하나님 앞에 머물러 볼까?'}</div>
-        ${running ? `<div class="k-key small">${esc(p.key)}</div>` : ''}
+        ${running ? `<div class="k-key small">하나님의 시간 속으로 · God's time</div>` : ''}
         <div class="row" style="justify-content:center">
           ${!t ? '<button class="btn primary" data-k="start">▶ 카이로스 시작</button>' : ''}
           ${running ? '<button class="btn" data-k="pause">❚❚ 잠깐 멈춤</button>' : ''}
@@ -1389,7 +1394,7 @@
           ${week.map((d, i) => `<div class="kw ${d === today ? 'now' : ''}"><div class="kw-bar"><i style="height:${Math.round(secs[i] / max * 100)}%"></i></div><span>${DOW[i]}</span></div>`).join('')}
         </div>
         <div class="tiny muted center">이번 주 합계 ${fmtDur(weekSum)}</div>
-        <a class="btn small ghost" href="#/church">🎵 이번 주 찬양 들으며 머물기</a>
+        <a class="btn small ghost" href="#/praise">🎵 찬양플리 들으며 머물기</a>
       </div>
     </section>
     <div id="k-rank">${rankHtml()}</div>`;
@@ -1481,13 +1486,13 @@
   function focusHtml() {
     const t = S.timer; const running = t && t.startedAt; const p = planFor(todayStr());
     return `<div class="focus ${running ? 'running' : 'paused'}" role="dialog" aria-modal="true" aria-label="카이로스 집중 모드">
-      <div class="f-top"><span>⏳ 카이로스 집중 모드</span><button class="btn small ghost" data-f="hide" aria-label="집중 화면 잠깐 내리기">내리기 ▾</button></div>
+      <div class="f-top"><span>⏳ 카이로스 집중 모드</span>${bgmPill()}<button class="btn small ghost" data-f="hide" aria-label="집중 화면 잠깐 내리기">내리기 ▾</button></div>
       <div class="f-mid">
         <div class="k-light" aria-hidden="true"><i></i></div>
         <div class="f-clock" data-kclock role="timer" aria-live="off">${fmtClock(kElapsed())}</div>
         <div class="f-state">${running ? '하나님 앞에 머무는 중…' : '잠깐 멈춤'}</div>
         ${leftWhileRunning && !running ? '<div class="f-note">다른 앱으로 나가서 타이머를 멈췄어. 준비되면 계속해.</div>' : ''}
-        <div class="f-key">“${esc(p.key)}”<br><small>${esc(p.ref || '')}</small></div>
+        <div class="f-key">하나님의 시간 속으로<br><small>God's time</small></div>
         <a class="btn small" data-f="word" href="${p.url}" target="_blank" rel="noopener">📖 오늘 말씀 읽기 ↗</a>
         <div class="f-today">오늘 머문 시간 <b data-ktoday>${fmtDur(kTodaySec())}</b></div>
       </div>
@@ -1737,6 +1742,38 @@
     if (idx < 0) { const past = P.map((w, i) => [w, i]).filter(([w]) => w.from <= t); idx = past.length ? past[past.length - 1][1] : 0; }
     return idx;
   }
+
+  /* ---------------- 미니홈피 BGM (이번 주 찬양, ▶를 눌러야 재생) ----------------
+   * 화면을 옮겨 다녀도 끊기지 않게 #app 바깥에 작은 플레이어를 띄움.
+   * 폰은 자동재생을 막기 때문에 학생이 직접 ▶를 눌러야 시작돼. 누르기 전에는 유튜브로 아무것도 보내지 않아. */
+  let bgmOn = false; let bgmMin = false;
+  function bgmSong() {
+    const w = (C.praise || [])[currentPraiseIndex()];
+    return w && (w.songs || []).find(x => x.yt);
+  }
+  function bgmPill() {
+    if (!bgmSong()) return '';
+    return `<button type="button" class="bgm-pill" data-bgm="toggle" aria-pressed="${bgmOn}">${bgmOn ? '🎵 BGM 끄기' : '🎵 BGM ▶'}</button>`;
+  }
+  function renderBgm() {
+    let root = document.getElementById('bgm-root');
+    if (!root) { root = document.createElement('div'); root.id = 'bgm-root'; document.body.appendChild(root); }
+    const song = bgmSong();
+    if (!bgmOn || !song) { root.innerHTML = ''; return; }
+    if (!root.querySelector('iframe')) {
+      root.innerHTML = `<div class="bgm-box"><div class="bgm-head"><span>🎵 ${esc(song.title)}</span><span><button type="button" data-bgm="min" aria-label="작게 보기">▾</button><button type="button" data-bgm="toggle" aria-label="BGM 끄기">✕</button></span></div>
+        <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(song.yt)}?autoplay=1&rel=0&playsinline=1&loop=1${song.list ? '&list=' + encodeURIComponent(song.list) : '&playlist=' + encodeURIComponent(song.yt)}" title="미니홈피 BGM: ${esc(song.title)}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+    }
+    root.querySelector('.bgm-box').classList.toggle('min', bgmMin);
+  }
+  function syncBgmPills() { $$('[data-bgm="toggle"].bgm-pill').forEach(b => { b.setAttribute('aria-pressed', String(bgmOn)); b.textContent = bgmOn ? '🎵 BGM 끄기' : '🎵 BGM ▶'; }); }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-bgm]'); if (!b) return;
+    e.preventDefault();
+    if (b.dataset.bgm === 'toggle') { bgmOn = !bgmOn; bgmMin = false; }
+    if (b.dataset.bgm === 'min') bgmMin = !bgmMin;
+    renderBgm(); syncBgmPills();
+  });
   let pendingHash = null;
   let praiseWeek = null, praiseSong = 0, praisePlaying = false;
   let calMonth2 = null;
@@ -1820,22 +1857,12 @@
     if (!calMonth2) calMonth2 = today.slice(0, 7);
     const { y, m, cells } = calCells(calMonth2, today, 'data-evday');
     const monthEvents = (C.events || []).filter(ev => ev.date.startsWith(calMonth2) || (ev.end || '').startsWith(calMonth2)).sort((a, b) => a.date.localeCompare(b.date));
-    const wp = planFor(today);
     return `<div class="stack">
-      <h2 class="sec-title">🎵 이번 주 추천 찬양 <small>${w ? `${prettyDate(w.from)} ~ ${prettyDate(w.to)}` : ''}</small></h2>
-      ${w ? `<div class="card sky stack">
-        <span class="small">이번 주 말씀 주제: <b>${esc(w.theme)}</b><br><span class="tiny muted">오늘의 말씀: ${esc(wp.title)} (${esc(wp.ref)})</span></span>
-        <div class="player" id="player">${praisePlaying && song && song.yt
-          ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(song.yt)}?autoplay=1&rel=0&playsinline=1" title="${esc(song.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
-          : `<button class="player-cover" id="play-btn" aria-label="${song ? esc(song.title) + ' 재생' : '재생'}"><span class="pc-ico">▶</span><span><b>${song ? esc(song.title) : ''}</b><br><span class="small">${song ? esc(song.artist) : ''}</span></span></button>`}</div>
-        ${song ? `<div class="row between"><span class="small">${esc(song.note || '')}</span><span class="row">${w.songs.length > 1 ? '<button class="btn small" id="next-song">다음 곡 ⏭</button>' : ''}${song.yt ? `<a class="btn small ghost" href="https://www.youtube.com/watch?v=${encodeURIComponent(song.yt)}" target="_blank" rel="noopener">유튜브에서 열기 ↗</a>` : ''}</span></div>` : ''}
-        <div class="w-label">📃 이번 주 플레이리스트</div>
-        <ol class="playlist">${w.songs.map((sg, i) => `<li><button class="${i === praiseSong ? 'on' : ''}" data-song="${i}">${i === praiseSong && praisePlaying ? '🔊' : '🎵'} ${esc(sg.title)} <span class="muted small">· ${esc(sg.artist)}</span></button></li>`).join('')}</ol>
-        ${P.length > 1 ? `<div class="chips">${P.map((x, i) => `<button class="chip" data-week="${i}" aria-pressed="${i === praiseWeek}">${esc(x.from.slice(5).replace('-', '/'))} 주</button>`).join('')}</div>` : ''}
-        <span class="tiny muted">▶를 눌러야 유튜브 플레이어가 열려. 카이로스 타이머를 켜고 찬양을 들으며 머물러도 좋아.</span>
-      </div>` : '<div class="card paper small">이번 주 추천 찬양이 아직 없어요.</div>'}
-
-      <h2 class="sec-title">📆 공동체 캘린더 ${C.calendarIsSample ? '<small><span class="sample-badge">예시 일정</span></small>' : ''}</h2>
+      <h2 class="sec-title">📢 Youth 소식 <small>사랑하는교회 청소년부</small></h2>
+      ${(C.notices || []).length ? `<div class="card yellow small"><b>📢 청소년부 공지</b><ul style="margin:4px 0 0;padding-left:18px">${C.notices.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+      ${(C.events || []).some(ev => ev.apply) ? applyCard() : ''}
+      <a class="card sky small" href="#/praise" style="text-decoration:none;color:inherit">🎵 이번 주 찬양플리 듣기 →</a>
+      <h2 class="sec-title">📆 청소년부 캘린더 ${C.calendarIsSample ? '<small><span class="sample-badge">예시 일정</span></small>' : ''}</h2>
       <div class="card">
         <div class="cal-head"><button class="btn small" data-mon2="-1" aria-label="이전 달">◀</button><b>${y}년 ${m}월</b><button class="btn small" data-mon2="1" aria-label="다음 달">▶</button></div>
         <div class="cal ev-cal">${cells}</div>
@@ -1843,7 +1870,39 @@
       </div>
       ${C.weekly ? `<div class="card sky small">🙏 ${esc(C.weekly)}</div>` : ''}
       ${monthEvents.length ? monthEvents.map(eventItem).join('') : '<div class="card paper small center">이 달에는 등록된 일정이 없어.</div>'}
-      ${(C.notices || []).length ? `<div class="card yellow small"><b>📢 청소년부 공지</b><ul style="margin:4px 0 0;padding-left:18px">${C.notices.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+    </div>`;
+  }
+  function viewPraise() {
+    const P = C.praise || [];
+    if (praiseWeek === null) praiseWeek = currentPraiseIndex();
+    const w = P[praiseWeek];
+    const song = w && w.songs[praiseSong];
+    const wp = planFor(todayStr());
+    return `<div class="stack">
+      <h2 class="sec-title">🎵 찬양플리 · 이번 주 추천 찬양 <small>${w ? `${prettyDate(w.from)} ~ ${prettyDate(w.to)}` : ''}</small></h2>
+      ${w ? `<div class="card sky stack">
+        <span class="small">이번 주 말씀 주제: <b>${esc(w.theme)}</b><br><span class="tiny muted">오늘의 말씀: ${esc(wp.title)} (${esc(wp.ref)})</span></span>
+        <div class="player" id="player">${praisePlaying && song && song.yt
+          ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(song.yt)}?autoplay=1&rel=0&playsinline=1${song.list ? '&list=' + encodeURIComponent(song.list) : ''}" title="${esc(song.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+          : `<button class="player-cover" id="play-btn" aria-label="${song ? esc(song.title) + ' 재생' : '재생'}"><span class="pc-ico">▶</span><span><b>${song ? esc(song.title) : ''}</b><br><span class="small">${song ? esc(song.artist) : ''}</span></span></button>`}</div>
+        ${song ? `<div class="row between"><span class="small">${esc(song.note || '')}</span><span class="row">${w.songs.length > 1 ? '<button class="btn small" id="next-song">다음 곡 ⏭</button>' : ''}${song.yt ? `<a class="btn small ghost" href="${song.url && /^https:\/\/(www\.)?youtube\.com\//.test(song.url) ? esc(song.url) : 'https://www.youtube.com/watch?v=' + encodeURIComponent(song.yt)}" target="_blank" rel="noopener">유튜브에서 열기 ↗</a>` : ''}</span></div>` : ''}
+        <div class="w-label">📃 이번 주 플레이리스트</div>
+        <ol class="playlist">${w.songs.map((sg, i) => `<li><button class="${i === praiseSong ? 'on' : ''}" data-song="${i}">${i === praiseSong && praisePlaying ? '🔊' : '🎵'} ${esc(sg.title)} <span class="muted small">· ${esc(sg.artist)}</span></button></li>`).join('')}</ol>
+        ${P.length > 1 ? `<div class="chips">${P.map((x, i) => `<button class="chip" data-week="${i}" aria-pressed="${i === praiseWeek}">${esc(x.from.slice(5).replace('-', '/'))} 주</button>`).join('')}</div>` : ''}
+        <span class="tiny muted">▶를 눌러야 유튜브 플레이어가 열려. 위쪽 🎵 BGM ▶을 누르면 다른 페이지에서도 계속 들을 수 있어.</span>
+      </div>` : '<div class="card paper small">이번 주 추천 찬양이 아직 없어요.</div>'}
+    </div>`;
+  }
+  /* ---------------- Message: 주일 설교 게시글 ---------------- */
+  function viewMessage() {
+    const cur = sermonFor(todayStr());
+    const list = (SM.sermons || []).filter(x => x.date <= todayStr() || x === cur).sort((a, b) => b.date.localeCompare(a.date));
+    return `<div class="stack">
+      <h2 class="sec-title">🕯️ Message <small>${esc(SM.series || '주일 설교')}</small></h2>
+      ${sermonCard(cur, true)}
+      ${cur ? `<a class="btn small" href="#/sermon?d=${cur.date}" style="align-self:flex-start">📜 설교 전문 보기</a>` : ''}
+      ${list.length > 1 ? `<h2 class="sec-title">지난 Message</h2>
+      <div class="card"><ul class="msg-list">${list.filter(x => x !== cur).map(x => `<li><a href="#/sermon?d=${x.date}"><b>${esc(x.title)}</b><br><span class="tiny muted">${prettyDate(x.date)} · ${esc(x.week)} · ${esc(x.passage || '')}</span></a></li>`).join('')}</ul></div>` : ''}
     </div>`;
   }
   function mountChurch(main) {
@@ -1898,7 +1957,7 @@
 
       <h2 class="sec-title">정보</h2>
       <p class="small" style="margin:0"><a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>
-      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공) 링크, 고민 카드 장절은 대한성서공회 온라인 성경 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
+      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공) 링크, 고민 카드·성경통독 장절은 YouVersion 성경 앱(새번역) 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
     </div>`;
   }
   function mountSettings(main) {
@@ -2053,7 +2112,7 @@
       <div><b>얼마나 보관해?</b><br>네가 지울 때까지. 일기 하나씩, 응원 하나씩 지울 수 있고, 설정 → '모든 기록 지우기'로 한 번에 지울 수 있어. 브라우저 데이터를 지워도 사라져.</div>
       <div><b>백업 파일</b><br>설정에서 저장하는 백업 파일에는 일기가 그대로 들어 있어. 안전한 곳에 두고 다른 사람에게 보내지 마.</div>
       <div><b>위기 키워드 안내</b><br>QT 일기나 예수동행 일기에 많이 힘든 표현이 있으면 이 기기 안에서만 확인해서 상담 전화(109, 1388)를 안내해. 누구에게도 알림이 가지 않아.</div>
-      <div><b>외부 링크</b><br>말씀 링크를 누르면 YouVersion(bible.com)이나 대한성서공회 웹사이트로 이동해. 그 사이트의 정책은 그쪽을 따라.</div>
+      <div><b>외부 링크</b><br>말씀 링크를 누르면 YouVersion(bible.com) 성경 앱이나 웹사이트로 이동해. 그 사이트의 정책은 그쪽을 따라.</div>
       <div><b>찬양 플레이어</b><br>찬양은 ▶를 눌렀을 때만 유튜브 플레이어(youtube-nocookie.com)를 불러와. 누르기 전에는 유튜브로 아무것도 전송되지 않아.</div>
       <div><b>선생님께 비밀글</b><br>비밀글은 이 기기에만 저장돼. '문자로 보내기'를 누르면 네 폰의 문자앱이 열리고, 네가 직접 전송 버튼을 눌러야 선생님께 가. 앱이 몰래 보내는 일은 없어.</div>
       <div><b>입장 코드</b><br>입장 코드는 교회 공동체용 앱임을 확인하는 데만 쓰고, 코드를 넣었다는 표시만 이 기기에 남겨. 입장 코드는 가벼운 문일 뿐 보안 잠금이 아니야.</div>
