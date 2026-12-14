@@ -522,3 +522,5 @@ textarea.lined {
 :root[data-lit="purple"] .footer-note, :root[data-lit="green"] .footer-note, :root[data-lit="red"] .footer-note, :root[data-lit="passion"] .footer-note, :root[data-lit="black"] .footer-note, :root[data-lit="christmas"] .footer-note { color: #f3eefc; }
 :root[data-lit="purple"] .footer-note a, :root[data-lit="green"] .footer-note a, :root[data-lit="red"] .footer-note a, :root[data-lit="passion"] .footer-note a, :root[data-lit="black"] .footer-note a, :root[data-lit="christmas"] .footer-note a { color: #ffe08a; }
 .sermon-points { margin: 4px 0 0; padding-left: 1.4em; display: grid; gap: 2px; }
+.char-style { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
+.char-style .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
