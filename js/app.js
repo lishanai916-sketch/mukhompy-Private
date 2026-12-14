@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -72,6 +72,14 @@
   function planFor(dateStr) { return planByDay(planIndex(dateStr) + 1); }
   function bibleUrl(book, ch) {
     return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${encodeURIComponent(book)}&chap=${encodeURIComponent(ch)}`;
+  }
+  const PX = window.MH_SPRITES;
+  const FIG_NAME = {}; Object.values(D.MBTI_FIGURES).forEach(f => { FIG_NAME[f.avatar] = f.name; });
+  // 캐릭터 그리기: 성경인물 키면 픽셀 캐릭터, 예전 이모지면 그대로
+  function avatarHtml(a, size) { return PX.has(a) ? PX.svg(a, size) : `<span style="font-size:${Math.round(size * 0.8)}px;line-height:1">${esc(a || '🙂')}</span>`; }
+  function avatarName(a) { return FIG_NAME[a] || '캐릭터'; }
+  function avatarPick(id, cur) {
+    return `<div class="avatar-pick" id="${id}">${D.AVATARS.map(a => `<button type="button" aria-pressed="${a === cur}" data-av="${a}" aria-label="${esc(avatarName(a))}" title="${esc(avatarName(a))}">${PX.svg(a, 40)}<span>${esc(avatarName(a))}</span></button>`).join('')}</div>`;
   }
   function moodOf(id) { return D.MOODS.find(m => m.id === id); }
   function concernOf(id) { return D.CONCERNS.find(c => c.id === id); }
@@ -233,7 +241,7 @@
       <rect x="229" y="72" width="3" height="16" fill="#555"/><rect x="223" y="68" width="14" height="6" fill="#ffd166"/>
       ${plant.svg}
       ${bubble}
-      <g class="bob"><text x="160" y="148" font-size="40" text-anchor="middle">${avatar}</text></g>
+      <g class="bob">${PX.has(avatar) ? PX.g(avatar, 132, 102, 56) : `<text x="160" y="148" font-size="40" text-anchor="middle">${esc(avatar)}</text>`}</g>
     </svg>`;
   }
 
@@ -289,7 +297,7 @@
   }
 
   function frameOnly(inner) {
-    return `<div class="hompy"><div class="topbar"><div class="counter"><span>묵상홈피</span></div><div class="hompy-title">사랑하는교회 청소년부</div></div>
+    return `<div class="hompy"><div class="topbar"><div class="counter"><span>묵상홈피</span></div><div class="hompy-title">사랑하는교회 청소년 홈피</div></div>
       <div class="book solo" style="grid-template-columns:1fr"><main class="main" id="main">${inner}</main></div></div>
       <p class="footer-note">일기는 이 기기에만, 나눔에 올린 글만 청소년부 게시판에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a></p>`;
   }
@@ -302,13 +310,13 @@
     return `<div class="hompy">
       <div class="topbar">
         <div class="counter"><span>TODAY <b>${st.todayDone ? 1 : 0}</b></span><span>TOTAL <b>${st.total}</b></span>${S.timer && active !== 'qt' ? `<a class="k-pill" href="#/qt">⏳ <span data-kclock>${fmtClock(kElapsed())}</span></a>` : ''}</div>
-        <div class="hompy-title">${esc(p.title)}</div>
+        <div class="hompy-title">사랑하는교회 청소년 홈피</div>
       </div>
       <div class="book">
         <nav class="tabs" aria-label="메뉴">${TABS.map(t => `<a class="tab" href="#/${t.id}" ${t.id === active ? 'aria-current="page"' : ''}><span class="t-ico" aria-hidden="true">${t.ico}</span>${t.label}</a>`).join('')}</nav>
         <aside class="profile" aria-label="프로필">
           <div class="today-is">TODAY IS ${todayMood ? `<span>${todayMood.emoji} ${esc(todayMood.label)}</span>` : '<span>마음 체크 전</span>'}</div>
-          <div class="avatar-box" aria-hidden="true">${esc(p.avatar)}</div>
+          <div class="avatar-box" aria-hidden="true">${avatarHtml(p.avatar, 96)}</div>
           <div>
             <div class="nick">${esc(p.nick)} ${S.sample ? '<span class="sample-badge">샘플</span>' : ''}</div>
             <div class="intro">${esc(p.intro || '오늘도 말씀 한 걸음 🌱')}</div>
@@ -329,7 +337,7 @@
     $$('[data-share-hompy]').forEach(b => { b.onclick = shareHompy; });
     $$('[data-clear-sample]').forEach(b => {
       b.onclick = async () => {
-        if (!(await confirmBox('샘플 지우기', '샘플 기록과 방명록을 모두 지우고 처음부터 내 홈피를 만들까?', '지우고 시작'))) return;
+        if (!(await confirmBox('샘플 지우기', '샘플 기록과 방명록을 모두 지우고 처음부터 시작할까?', '지우고 시작'))) return;
         const joined = S.joined; S = defaultState(); S.joined = joined; save(); go('#/home');
       };
     });
@@ -338,7 +346,7 @@
   async function shareHompy() {
     const p = S.profile;
     const url = `${baseUrl()}#/visit?n=${encodeURIComponent(p.nick)}&a=${encodeURIComponent(p.avatar)}&t=${encodeURIComponent(p.title)}`;
-    const text = `${p.nick}의 묵상홈피에 응원 한마디 남겨 줘! 🙏`;
+    const text = `사랑하는교회 청소년 홈피에서 ${p.nick}에게 응원 한마디 남겨 줘! 🙏`;
     if (navigator.share) {
       try { await navigator.share({ title: '묵상홈피', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
@@ -374,7 +382,7 @@
     opts = opts || {};
     const fig = p.mbti && D.MBTI_FIGURES[p.mbti];
     return `<article class="post ${p.vis === 'secret' ? 'secret' : ''}">
-      <div class="post-head"><span class="post-av" aria-hidden="true">${esc(p.avatar || '🐣')}</span>
+      <div class="post-head"><span class="post-av" aria-hidden="true">${avatarHtml(p.avatar, 36)}</span>
         <div><b>${esc(p.nick)}</b>${fig ? ` <span class="tiny muted">${esc(fig.name)} 타입</span>` : ''}<div class="tiny muted">${timeAgo(Number(p.at) || 0)}${p.ref ? ' · 📖 ' + esc(p.ref) : ''}</div></div>
         ${p.vis === 'secret' ? '<span class="pill secret-pill">🔒 비밀글</span>' : ''}${opts.mine ? '<span class="pill">내 글</span>' : ''}</div>
       <div class="post-text">${esc(p.text)}</div>
@@ -525,12 +533,12 @@
     const f = D.MBTI_FIGURES[type];
     return `<div class="card yellow mbti-result">
       <div class="tiny muted">나의 성경인물 유형</div>
-      <div class="mbti-avatar bob" aria-hidden="true">${esc(f.avatar)}</div>
+      <div class="mbti-avatar bob" aria-hidden="true">${PX.svg(f.avatar, 112)}</div>
       <div class="mbti-type">${esc(type)}</div>
       <h2 style="margin:2px 0;font-size:1.3rem">${esc(f.name)}</h2>
       <div class="small"><b>${esc(f.title)}</b></div>
       <p class="small" style="margin:8px 0 4px">${esc(f.desc)}</p>
-      <div class="tiny muted">📖 읽어 보기: ${esc(f.ref)} · 추천 캐릭터 ${esc(f.avatar)}</div>
+      <div class="tiny muted">📖 읽어 보기: ${esc(f.ref)} · 내 캐릭터: 픽셀 ${esc(f.name)}</div>
     </div>`;
   }
   // box 안에서 테스트를 진행하고 onDone(type)을 부른다. onSkip이 있으면 건너뛰기 버튼을 보여 준다.
@@ -542,7 +550,7 @@
         <div class="center">
           <div style="font-size:52px" class="bob" aria-hidden="true">📖</div>
           <h1 style="margin:4px 0;font-size:1.35rem">나는 어떤 성경인물을 닮았을까?</h1>
-          <p class="muted small" style="margin:0">캐릭터를 고르기 전에 12문항 MBTI 성경인물 테스트를 해 보자!<br>결과에 맞는 미니룸 캐릭터를 추천해 줄게. (1분이면 끝)</p>
+          <p class="muted small" style="margin:0">청소년 홈피에 들어가기 전에 12문항 MBTI 성경인물 테스트를 해 보자!<br>나와 닮은 성경인물이 내 픽셀 캐릭터가 돼. (1분이면 끝)</p>
         </div>
         <button class="btn primary block" data-mb-start>테스트 시작하기</button>
         <details class="card paper small"><summary><b>내 MBTI를 이미 알아</b></summary>
@@ -575,7 +583,7 @@
     };
     const result = type => {
       box.innerHTML = `<div class="stack">${figureCard(type)}
-        <button class="btn primary block" data-mb-ok>${esc(D.MBTI_FIGURES[type].avatar)} 이 캐릭터로 할래</button>
+        <button class="btn primary block" data-mb-ok>${esc(D.MBTI_FIGURES[type].name)} 캐릭터로 할래</button>
         <button class="btn ghost block small" data-mb-again>다시 테스트하기</button>
         <p class="center tiny muted" style="margin:0">캐릭터는 나중에 설정에서 언제든 바꿀 수 있어.</p>
       </div>`;
@@ -594,24 +602,24 @@
     const fig = obMbti ? D.MBTI_FIGURES[obMbti] : null;
     return `<div class="stack">
       <div class="center">
-        <div style="font-size:56px" class="bob" aria-hidden="true">🏡</div>
-        <h1 style="margin:4px 0;font-size:1.4rem">묵상홈피에 온 걸 환영해!</h1>
-        <p class="muted small" style="margin:0">사랑하는교회 청소년부의 말씀 미니홈피.<br>오늘의 말씀 → 마음 체크 → 묵상 일기, 하루 5분이면 돼.</p>
+        <div class="bob" aria-hidden="true">${fig ? PX.svg(fig.avatar, 72) : '<span style="font-size:56px">⛪</span>'}</div>
+        <h1 style="margin:4px 0;font-size:1.4rem">사랑하는교회 청소년 홈피</h1>
+        <p class="muted small" style="margin:0">청소년부 친구들이 매일 묵상을 남기고 함께 나누는 미니홈피야.<br>오늘의 말씀 → 마음 체크 → 묵상 일기 → 나눔, 하루 5분이면 돼.</p>
       </div>
       <div class="card sky small">
         🔒 <b>내 묵상 일기는 내 폰에만 저장돼.</b> 내가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판에 올라가. 공개글은 친구들이, 비밀글은 선생님만 볼 수 있어.<br>
         대신 브라우저 데이터를 지우거나 폰을 바꾸면 사라지니까, 가끔 <b>설정 → 백업</b>을 해 줘.<br>
         실명 말고 <b>닉네임</b>을 써 줘. 이름·연락처·학교 같은 개인정보는 받지 않아.
       </div>
-      <label class="field">닉네임 (최대 ${MAX.nick}자)
+      <label class="field">홈피에서 쓸 닉네임 (최대 ${MAX.nick}자)
         <input class="input" type="text" id="ob-nick" maxlength="${MAX.nick}" placeholder="예: 말씀새싹" autocomplete="off"></label>
-      <div class="field">미니룸 캐릭터
-        ${fig ? `<div class="card yellow small">📖 테스트 결과 <b>${esc(obMbti)} · ${esc(fig.name)}</b> 타입! 추천 캐릭터 ${esc(fig.avatar)}가 골라져 있어. 다른 캐릭터로 바꿔도 돼.</div>` : ''}
-        <div class="avatar-pick" id="ob-avatar">${D.AVATARS.map(a => `<button type="button" aria-pressed="${a === (fig ? fig.avatar : D.AVATARS[0])}" data-av="${a}" aria-label="캐릭터 ${a}">${a}</button>`).join('')}</div>
+      <div class="field">내 성경인물 캐릭터
+        ${fig ? `<div class="card yellow small">📖 테스트 결과 <b>${esc(obMbti)} · ${esc(fig.name)}</b> 타입! ${esc(fig.name)} 캐릭터가 골라져 있어. 다른 성경인물로 바꿔도 돼.</div>` : ''}
+        ${avatarPick('ob-avatar', fig ? fig.avatar : D.AVATARS[0])}
         <button type="button" class="btn ghost small" id="ob-retest">📖 ${fig ? 'MBTI 성경인물 테스트 다시 하기' : 'MBTI 성경인물 테스트 하러 가기'}</button></div>
       <label class="field">한 줄 소개 (선택)
         <input class="input" type="text" id="ob-intro" maxlength="${MAX.intro}" placeholder="예: 고2, 찬양 좋아함 🎵" autocomplete="off"></label>
-      <button class="btn primary block" id="ob-start">내 묵상홈피 만들기</button>
+      <button class="btn primary block" id="ob-start">⛪ 사랑하는교회 청소년 홈피 입장</button>
       <button class="btn ghost block small" id="ob-sample">샘플 데이터로 먼저 둘러보기</button>
       <p class="center tiny muted" style="margin:0">계속하면 <a href="#/privacy">개인정보 안내</a>에 동의하는 거야.</p>
     </div>`;
@@ -630,9 +638,9 @@
       const nick = clip($('#ob-nick').value.trim(), MAX.nick);
       if (!nick) { toast('닉네임을 적어 줘!'); $('#ob-nick').focus(); return; }
       if (!S.settings.planStart) S.settings.planStart = todayStr();
-      S.profile = { nick, avatar: av, title: clip(`${nick}의 묵상홈피`, MAX.title), intro: clip($('#ob-intro').value.trim(), MAX.intro), createdAt: new Date().toISOString() };
+      S.profile = { nick, avatar: av, title: '사랑하는교회 청소년 홈피', intro: clip($('#ob-intro').value.trim(), MAX.intro), createdAt: new Date().toISOString() };
       if (obMbti) S.profile.mbti = obMbti;
-      if (save()) { toast(`${nick}의 묵상홈피가 생겼어! 🎉`); go(location.hash.startsWith('#/cheer') ? location.hash : '#/home'); }
+      if (save()) { toast(`${nick}, 청소년 홈피에 온 걸 환영해! 🎉`); go(location.hash.startsWith('#/cheer') ? location.hash : '#/home'); }
     };
     $('#ob-sample').onclick = () => { loadSample(); go('#/home'); };
   }
@@ -644,7 +652,7 @@
     S.joined = joined;
     S.sample = true;
     S.settings.planStart = addDays(today, -12);
-    S.profile = { nick: '말씀새싹', avatar: '🐰', mbti: 'INFJ', title: '말씀새싹의 묵상홈피', intro: '고1 · 찬양팀 🎹\n하루 한 걸음!', createdAt: new Date().toISOString() };
+    S.profile = { nick: '말씀새싹', avatar: 'samuel', mbti: 'INFJ', title: '사랑하는교회 청소년 홈피', intro: '고1 · 찬양팀 🎹\n하루 한 걸음!', createdAt: new Date().toISOString() };
     const answers = [
       ['"함께"라는 단어가 눈에 들어왔어.', '혼자 두지 않으시는 분 같아.', '시험 공부하다 불안할 때 짧게 기도하기.'],
       ['물에 빠지는 베드로 장면.', '바로 손 잡아 주시는 분.', '친구한테 먼저 말 걸기.'],
@@ -676,11 +684,11 @@
       confess: ['쉬는 시간에 친구 험담에 같이 웃었어', '', '유튜브 보다가 기도할 시간을 놓쳤어'][i], tomorrow: ['아침에 5분 말씀 읽기', '친구에게 먼저 인사하기', '수업 시간에 집중하기'][i], updatedAt: new Date().toISOString() };
     });
     S.guestbook = [
-      { id: 's1', f: '은혜', fa: '🐻', s: 'pray', m: 1, at: Date.now() - 86400000 * 2, savedAt: Date.now() },
-      { id: 's2', f: '하준', fa: '🦊', s: 'fire', m: 9, at: Date.now() - 86400000 * 4, savedAt: Date.now() },
-      { id: 's3', f: '김쌤', fa: '🐼', s: 'star', m: 3, at: Date.now() - 86400000 * 6, savedAt: Date.now() },
-      { id: 's4', k: 'v', f: '서윤', fa: '🐱', s: 'pray', m: 0, at: Date.now() - 3600000 * 5, savedAt: Date.now() - 1 },
-      { id: 's5', k: 'v', f: '도현', fa: '🐶', s: 'pray', m: 0, at: Date.now() - 86400000, savedAt: Date.now() - 2 }
+      { id: 's1', f: '은혜', fa: 'ruth', s: 'pray', m: 1, at: Date.now() - 86400000 * 2, savedAt: Date.now() },
+      { id: 's2', f: '하준', fa: 'peter', s: 'fire', m: 9, at: Date.now() - 86400000 * 4, savedAt: Date.now() },
+      { id: 's3', f: '김쌤', fa: 'barnabas', s: 'star', m: 3, at: Date.now() - 86400000 * 6, savedAt: Date.now() },
+      { id: 's4', k: 'v', f: '서윤', fa: 'miriam', s: 'pray', m: 0, at: Date.now() - 3600000 * 5, savedAt: Date.now() - 1 },
+      { id: 's5', k: 'v', f: '도현', fa: 'david', s: 'pray', m: 0, at: Date.now() - 86400000, savedAt: Date.now() - 2 }
     ];
     S.secrets = [{ id: 's6', text: '@김선생님 다음 주 시험이라 기도 부탁드려요!', at: Date.now() - 86400000 }];
 
@@ -739,7 +747,7 @@
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>
-      <div class="miniroom">${miniroomSvg(esc(S.profile.avatar), mood ? mood.emoji : '', st.total)}
+      <div class="miniroom">${miniroomSvg(S.profile.avatar, mood ? mood.emoji : '', st.total)}
         <div class="mr-cap"><span>묵상할수록 화분이 자라요 🌱</span><span>총 ${st.total}회</span></div></div>
       <div class="card yellow small">${esc(encouragement(st))}</div>
       ${wordCard(today, true)}
@@ -989,13 +997,13 @@
   function gbItem(g, withDelete) {
     if (g.k === 'v') {
       const d = new Date(g.at || g.savedAt);
-      return `<div class="foot"><span>👣 <b>${esc(g.fa || '🐣')} ${esc(g.f)}</b>님이 다녀갔어요</span><span class="tiny muted">${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</span>${withDelete ? `<button class="btn small ghost" data-del-gb="${esc(g.id)}" aria-label="방문 흔적 삭제">✕</button>` : ''}</div>`;
+      return `<div class="foot"><span>👣 <b class="gb-who">${avatarHtml(g.fa, 22)} ${esc(g.f)}</b>님이 다녀갔어요</span><span class="tiny muted">${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</span>${withDelete ? `<button class="btn small ghost" data-del-gb="${esc(g.id)}" aria-label="방문 흔적 삭제">✕</button>` : ''}</div>`;
     }
     const st = stickerOf(g.s) || D.CHEER_STICKERS[0];
     const msg = D.CHEER_MESSAGES[g.m] || '';
     const d = new Date(g.at || g.savedAt);
     return `<div class="gb">
-      <div class="gb-head"><span><span class="who">${esc(g.fa || '🐣')} ${esc(g.f)}</span> <span class="muted">${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}</span></span>
+      <div class="gb-head"><span><span class="who gb-who">${avatarHtml(g.fa, 22)} ${esc(g.f)}</span> <span class="muted">${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}</span></span>
         ${withDelete ? `<button class="btn small ghost" data-del-gb="${esc(g.id)}" aria-label="이 응원 삭제">삭제</button>` : ''}</div>
       <div class="gb-body"><div class="gb-st" aria-hidden="true">${st.emoji}</div><div><div class="gb-label">${esc(st.label)}</div><div class="gb-msg">${esc(msg)}</div></div></div>
     </div>`;
@@ -1040,11 +1048,11 @@
   // 친구가 방문해서 응원 링크를 만드는 화면
   function viewVisit(params) {
     const n = clip(params.get('n') || '친구', MAX.nick);
-    const a = D.AVATARS.includes(params.get('a')) ? params.get('a') : '🐣';
+    const a = D.AVATARS.includes(params.get('a')) ? params.get('a') : D.AVATARS[0];
     const t = clip(params.get('t') || `${n}의 묵상홈피`, MAX.title);
     const me = S.profile;
     return `<div class="stack">
-      <div class="center"><div class="avatar-box" style="margin:0 auto;width:110px;height:110px;font-size:64px">${esc(a)}</div>
+      <div class="center"><div class="avatar-box" style="margin:0 auto;width:110px;height:110px;font-size:64px">${avatarHtml(a, 88)}</div>
         <h1 style="margin:8px 0 0;font-size:1.2rem">${esc(t)}</h1>
         <p class="muted small" style="margin:0">${esc(n)}에게 응원 한마디 남겨 줘! 🙌</p></div>
       <div class="card sky tiny">일기 내용은 ${esc(n)}의 폰에만 있어서 여기선 보이지 않아. 응원은 정해진 스티커와 문구로만 남길 수 있어.</div>
@@ -1054,7 +1062,7 @@
       <button class="btn primary block" id="v-make">✨ 응원 링크 만들기</button>
       <button class="btn block" id="v-foot">👣 응원 없이 '다녀갔어요'만 남기기</button>
       <div id="v-out"></div>
-      <a class="btn ghost block small" href="#/home">${me ? '내 묵상홈피로 가기' : '나도 묵상홈피 만들기'}</a>
+      <a class="btn ghost block small" href="#/home">${me ? '청소년 홈피로 가기' : '나도 청소년 홈피 입장하기'}</a>
     </div>`;
   }
   function mountVisit(params) {
@@ -1065,7 +1073,7 @@
     const make = (kind) => {
       const f = clip($('#v-from').value.trim(), MAX.nick);
       if (!f) { toast('내 닉네임을 적어 줘!'); $('#v-from').focus(); return; }
-      const payload = { v: 1, k: kind, id: uid(), f, fa: S.profile ? S.profile.avatar : '🐣', s: st, m, to: n, at: Date.now() };
+      const payload = { v: 1, k: kind, id: uid(), f, fa: S.profile ? S.profile.avatar : D.AVATARS[0], s: st, m, to: n, at: Date.now() };
       const url = `${baseUrl()}#/cheer?d=${b64urlEncode(payload)}`;
       $('#v-out').innerHTML = `<div class="card yellow stack">
         <b>${kind === 'v' ? '방문 흔적' : '응원'} 링크가 만들어졌어! 이제 ${esc(n)}에게 보내 줘.</b>
@@ -1075,7 +1083,7 @@
       </div>`;
       $('#v-out [data-copy]').onclick = () => copyText(url, $('#v-out input'));
       const sh = $('#v-out [data-share]');
-      if (sh) sh.onclick = async () => { try { await navigator.share({ title: '묵상홈피 응원 도착!', text: kind === 'v' ? `${f}이(가) 네 묵상홈피에 다녀갔어 👣` : `${f}의 응원이 도착했어! 💌`, url }); } catch (e) { /* 취소 */ } };
+      if (sh) sh.onclick = async () => { try { await navigator.share({ title: '묵상홈피 응원 도착!', text: kind === 'v' ? `${f}이(가) 청소년 홈피에서 너한테 다녀갔어 👣` : `${f}의 응원이 도착했어! 💌`, url }); } catch (e) { /* 취소 */ } };
       $('#v-out').scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
     $('#v-make').onclick = () => make('c');
@@ -1091,7 +1099,7 @@
         k: p.k === 'v' ? 'v' : 'c',
         id: clip(String(p.id || uid()).replace(/[^a-z0-9]/gi, ''), 20) || uid(),
         f: clip(String(p.f || '').trim(), MAX.nick) || '익명 친구',
-        fa: D.AVATARS.includes(p.fa) ? p.fa : '🐣',
+        fa: D.AVATARS.includes(p.fa) ? p.fa : D.AVATARS[0],
         s: stickerOf(p.s) ? p.s : D.CHEER_STICKERS[0].id,
         m: Number.isInteger(p.m) && p.m >= 0 && p.m < D.CHEER_MESSAGES.length ? p.m : 0,
         to: clip(String(p.to || ''), MAX.nick),
@@ -1110,7 +1118,7 @@
       ${exists ? '<div class="card paper small center">이미 방명록에 저장된 응원이야.</div><a class="btn primary block" href="#/guest">방명록 보기</a>'
         : `<button class="btn primary block" id="c-save">내 방명록에 저장하기</button>
            <a class="btn ghost block small" href="#/home">저장하지 않기</a>
-           <p class="tiny muted center" style="margin:0">저장하면 이 기기의 방명록에만 남아.${S.profile ? '' : ' 아직 홈피가 없다면 저장 후 바로 만들 수 있어.'}</p>`}
+           <p class="tiny muted center" style="margin:0">저장하면 이 기기의 방명록에만 남아.${S.profile ? '' : ' 아직 청소년 홈피에 안 들어왔다면 저장 후 바로 입장할 수 있어.'}</p>`}
     </div>`;
   }
   function mountCheer(params) {
@@ -1326,10 +1334,10 @@
     const pre = params && params.get('c') ? esc(params.get('c')) : '';
     return `<div class="stack">
       <div class="center"><div style="font-size:52px" class="bob" aria-hidden="true">⛪</div>
-        <h1 style="margin:4px 0;font-size:1.3rem">${esc(C.name || '사랑하는교회 청소년부')} 묵상홈피</h1>
+        <h1 style="margin:4px 0;font-size:1.3rem">사랑하는교회 청소년 홈피</h1>
         <p class="muted small" style="margin:0">우리 공동체 친구들만 들어오는 곳이야.<br>교회에 붙은 <b>QR을 찍거나</b>, 선생님께 받은 <b>입장 코드</b>를 넣어 줘.</p></div>
       <label class="field">입장 코드<input class="input" type="text" id="j-code" value="${pre}" autocomplete="off" autocapitalize="characters" placeholder="예: ABCD2026"></label>
-      <button class="btn primary block" id="j-go">입장하기</button>
+      <button class="btn primary block" id="j-go">⛪ 청소년 홈피 입장</button>
       ${C.demoCodeHint ? `<p class="tiny muted center" style="margin:0">${esc(C.demoCodeHint)}</p>` : ''}
     </div>`;
   }
@@ -1355,7 +1363,7 @@
         if (!(await checkCode(code))) { toast('등록된 입장 코드와 달라요'); return; }
         const url = joinUrl(code);
         $('#tq-out', body).innerHTML = `<div class="qr-print stack center">
-          <b>${esc(C.name || '')} 묵상홈피</b>
+          <b>사랑하는교회 청소년 홈피</b>
           <div class="qr-box">${qrSvg(url, 6)}</div>
           <span class="small">휴대폰 카메라로 찍고 입장하세요</span>
           <span class="tiny muted" style="word-break:break-all">${esc(url)}</span>
@@ -1513,11 +1521,10 @@
     const p = S.profile; const s = S.settings;
     const opt = (name, val, label, cur) => `<button type="button" class="chip" data-${name}="${val}" aria-pressed="${cur === val}">${label}</button>`;
     return `<div class="stack">
-      <h2 class="sec-title">내 홈피 꾸미기</h2>
+      <h2 class="sec-title">내 프로필</h2>
       <label class="field">닉네임<input class="input" type="text" id="s-nick" maxlength="${MAX.nick}" value="${esc(p.nick)}"></label>
-      <label class="field">홈피 제목<input class="input" type="text" id="s-title" maxlength="${MAX.title}" value="${esc(p.title)}"></label>
       <label class="field">한 줄 소개<input class="input" type="text" id="s-intro" maxlength="${MAX.intro}" value="${esc(p.intro || '')}"></label>
-      <div class="field">미니룸 캐릭터<div class="avatar-pick" id="s-avatar">${D.AVATARS.map(a => `<button type="button" aria-pressed="${a === p.avatar}" data-av="${a}" aria-label="캐릭터 ${a}">${a}</button>`).join('')}</div></div>
+      <div class="field">내 성경인물 캐릭터${avatarPick('s-avatar', p.avatar)}</div>
       <div class="row"><span class="small">${p.mbti && D.MBTI_FIGURES[p.mbti] ? `📖 내 성경인물: <b>${esc(p.mbti)} · ${esc(D.MBTI_FIGURES[p.mbti].name)}</b>` : '📖 아직 성경인물 테스트를 안 했어'}</span><button type="button" class="btn small" id="s-mbti">${p.mbti ? '테스트 다시 하기' : '테스트 하기'}</button></div>
       <button class="btn primary" id="s-save-profile">저장</button>
 
@@ -1557,13 +1564,13 @@
         const f = D.MBTI_FIGURES[type];
         S.profile.mbti = type; S.profile.avatar = f.avatar;
         close();
-        if (save()) { toast(`${f.name} 타입! 캐릭터를 ${f.avatar}(으)로 바꿨어`); render(); }
+        if (save()) { toast(`${f.name} 타입! 캐릭터를 ${f.name}(으)로 바꿨어`); render(); }
       });
     });
     $('#s-save-profile', main).onclick = () => {
       const nick = clip($('#s-nick', main).value.trim(), MAX.nick);
       if (!nick) { toast('닉네임은 비워 둘 수 없어'); return; }
-      Object.assign(S.profile, { nick, avatar: av, title: clip($('#s-title', main).value.trim(), MAX.title) || `${nick}의 묵상홈피`, intro: clip($('#s-intro', main).value.trim(), MAX.intro) });
+      Object.assign(S.profile, { nick, avatar: av, intro: clip($('#s-intro', main).value.trim(), MAX.intro) });
       if (save()) { toast('저장했어!'); render(); }
     };
     $$('[data-theme]', main).forEach(b => b.onclick = () => { S.settings.theme = b.dataset.theme; save(); render(); });
@@ -1643,7 +1650,7 @@
       });
       const ids = new Set(S.guestbook.map(g => g.id));
       (data.guestbook || []).forEach(g => {
-        if (g && g.id && !ids.has(g.id) && stickerOf(g.s)) S.guestbook.push({ id: String(g.id), f: clip(g.f, MAX.nick), fa: D.AVATARS.includes(g.fa) ? g.fa : '🐣', s: g.s, m: Number(g.m) || 0, at: Number(g.at) || Date.now(), savedAt: Number(g.savedAt) || Date.now() });
+        if (g && g.id && !ids.has(g.id) && stickerOf(g.s)) S.guestbook.push({ id: String(g.id), f: clip(g.f, MAX.nick), fa: D.AVATARS.includes(g.fa) ? g.fa : D.AVATARS[0], s: g.s, m: Number(g.m) || 0, at: Number(g.at) || Date.now(), savedAt: Number(g.savedAt) || Date.now() });
       });
       Object.entries(data.kairos || {}).forEach(([d, k]) => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !k || !(Number(k.sec) > 0)) return;
@@ -1674,7 +1681,7 @@
       <h2 class="sec-title">개인정보 안내</h2>
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판 서버에 저장돼.</div>
       <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·오늘 말씀 장절과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
-      <div><b>무엇을 저장해?</b><br>닉네임, 캐릭터, 홈피 제목·소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
+      <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
       <div><b>어디에 저장해?</b><br>나눔에 올린 글을 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
       <div><b>받지 않는 정보</b><br>실명, 생년월일, 전화번호, 이메일, 학교, 위치. 그래서 만 14세 미만도 보호자 동의 없이 쓸 수 있도록 개인정보를 아예 모으지 않게 만들었어.</div>
       <div><b>방명록 응원은?</b><br>응원 내용(친구 닉네임, 스티커, 정해진 문구)은 링크 주소의 # 뒷부분에만 담겨. 이 부분은 웹 서버로 전송되지 않아. 링크를 보내는 카카오톡·문자 같은 메신저에는 링크가 남을 수 있으니 닉네임만 써 줘.</div>
@@ -1691,6 +1698,11 @@
   }
 
   /* ---------------- 시작 ---------------- */
+  // 예전 동물 이모지 캐릭터 → 성경인물 픽셀 캐릭터로 옮기기
+  if (S.profile && !PX.has(S.profile.avatar)) {
+    const f = S.profile.mbti && D.MBTI_FIGURES[S.profile.mbti];
+    S.profile.avatar = f ? f.avatar : D.AVATARS[0]; save();
+  }
   window.addEventListener('hashchange', () => { praisePlaying = false; if (route().name === 'qt' && qt && qt.step === 'done') { qt = null; } render(); });
   applySettings();
   render();

@@ -321,8 +321,9 @@ textarea.input { min-height: 88px; resize: vertical; }
 .pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pinpad button { min-height: 52px; font-size: 1.2rem; }
 
-.avatar-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.avatar-pick button { font-size: 1.8rem; min-height: 52px; border: 2px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; }
+.avatar-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.avatar-pick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; min-height: 64px; border: 2px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; color: var(--ink); font-family: inherit; font-size: .72rem; }
+.avatar-pick button span { white-space: nowrap; }
 .avatar-pick button[aria-pressed="true"] { border-color: var(--accent); background: var(--yellow); }
 
 .footer-note { text-align: center; color: var(--muted); font-size: .72rem; margin-top: 12px; }
@@ -431,3 +432,9 @@ textarea.lined {
 .secret-pill { border-color: var(--danger); color: var(--danger); }
 .vis-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .vis-pick .chip { flex-direction: column; text-align: center; min-height: 54px; justify-content: center; }
+
+/* 성경인물 픽셀 캐릭터 */
+.px-char { image-rendering: pixelated; display: inline-block; vertical-align: middle; }
+.avatar-box .px-char { width: 78%; height: 78%; }
+.gb-who .px-char { margin-top: -3px; }
+@media (max-width: 420px) { .topbar .hompy-title { white-space: normal; font-size: .9rem; text-align: right; line-height: 1.2; } }
