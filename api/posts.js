@@ -84,7 +84,7 @@ module.exports = async function handler(req, res) {
       if (!codeOk(b.code)) return send(res, 403, { error: 'code', message: '입장 코드가 맞지 않아요.' });
       const text = clip(b.text, MAX.text);
       const nick = clip(b.nick, MAX.nick);
-      if (!text || !nick) return send(res, 400, { error: 'empty', message: '닉네임과 글을 적어 주세요.' });
+      if (!nick || (!text && b.kind !== 'read')) return send(res, 400, { error: 'empty', message: '닉네임과 글을 적어 주세요.' });
       // 같은 주소에서 1분에 5개까지
       const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
       const rk = 'mh:rl:' + sha(ip).slice(0, 16);
@@ -101,6 +101,12 @@ module.exports = async function handler(req, res) {
         text,
         vis: b.vis === 'secret' ? 'secret' : 'public'
       };
+      // 성경통독 인증 글: 읽은 책·장
+      if (b.kind === 'read' && b.read && /^[1-3a-z]{3}$/.test(String(b.read.b || ''))) {
+        const f = Math.max(1, Math.min(150, parseInt(b.read.from, 10) || 1));
+        const t = Math.max(f, Math.min(150, parseInt(b.read.to, 10) || f));
+        post.kind = 'read'; post.read = { b: b.read.b, n: clip(b.read.n, 10), from: f, to: t };
+      }
       await redis(['LPUSH', LIST, JSON.stringify(post)]);
       await redis(['LTRIM', LIST, '0', String(MAX_POSTS - 1)]);
       return send(res, 201, { post });
