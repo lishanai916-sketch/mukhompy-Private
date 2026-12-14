@@ -1,5 +1,5 @@
 /* 묵상홈피 서비스워커: 앱 화면 파일만 캐시합니다. 일기 데이터는 다루지 않습니다. */
-const CACHE = 'mukhompy-v1.1.1';
+const CACHE = 'mukhompy-v1.2.0';
 const ASSETS = ['./', './index.html', './css/style.css', './js/data.js', './js/church.js', './js/qrcode.js', './js/app.js', './manifest.webmanifest',
   './fonts/Galmuri11.woff2', './fonts/Galmuri11-Bold.woff2', './icons/icon.svg', './icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
@@ -8,7 +8,8 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const u = new URL(req.url);
+  if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
   // 네트워크 우선, 실패하면 캐시 (업데이트가 바로 반영되도록)
   e.respondWith(fetch(req).then(res => {
     const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res;
