@@ -46,8 +46,8 @@ window.MH_CHURCH = {
     { date: '2026-12-20', time: '오후 4시', title: '청소년부 성탄예배', cat: 'worship', desc: '이 땅에 오신 예수님을 기쁨으로 맞이하는 성탄예배를 준비합니다. 대림절 4주 · 사랑의 촛불.' },
     { date: '2026-12-25', time: '오전 9시 · 11시', title: '성탄절 대예배', place: '본당', cat: 'worship', desc: '청소년부는 대예배(9시, 11시)에 함께 드립니다. 설교 「왕이 나셨다」 (누가복음 2:8–14)' },
     { date: '2026-12-31', title: '겨울 수련회 얼리버드 신청 마감', cat: 'notice', desc: '중등부 캠프·고등부 컨퍼런스 모두 얼리버드 5만원(12월 31일까지), 이후 7만원. 신청은 수련회 안내문의 QR로.' },
-    { date: '2027-01-21', end: '2027-01-23', title: '중등부 겨울 수련회 · 네임리스 캠프 「WHO IS KING?」', place: '배재대학교 21세기관 스포렉스홀 (대전 서구 배재로 155-40)', cat: 'retreat', desc: '2박 3일. 참가비 7만원, 얼리버드 5만원(12월 31일까지). 준비물: 성경, 필기도구, 세면도구, 개인 상비약.', apply: 'https://docs.google.com/forms/d/e/1FAIpQLSfWaF08i0WeCJBMg8mHn7gGjuhb4n_9ZAnC-VCtLPz2uQLRRQ/viewform' },
-    { date: '2027-01-26', end: '2027-01-28', title: '고등부 겨울 수련회 · 아이자야 식스티원 컨퍼런스 「SOLI DEO GLORIA」', place: 'KINTEX 제2전시장 9홀 (경기도 고양시 일산서구 킨텍스로 217-59)', cat: 'retreat', desc: '무박 3일로 진행돼요. 참가비 7만원, 얼리버드 5만원(12월 31일까지).', apply: 'https://docs.google.com/forms/d/e/1FAIpQLSfj5Y25DkNgJP9etaTNXkxO6PAHaT2TE2jGN1HRtIvmmOdqQg/viewform' }
+    { date: '2027-01-21', end: '2027-01-23', title: '중등부 겨울 수련회 · 네임리스 캠프 「WHO IS KING?」', place: '배재대학교 21세기관 스포렉스홀 (대전 서구 배재로 155-40)', cat: 'retreat', desc: '2박 3일. 참가비 7만원, 얼리버드 5만원(12월 31일까지). 준비물: 성경, 필기도구, 세면도구, 개인 상비약.', apply: 'https://docs.google.com/forms/d/e/1FAIpQLSfWaF08i0WeCJBMg8mHn7gGjuhb4n_9ZAnC-VCtLPz2uQLRRQ/viewform?usp=header' },
+    { date: '2027-01-26', end: '2027-01-28', title: '고등부 겨울 수련회 · 아이자야 식스티원 컨퍼런스 「SOLI DEO GLORIA」', place: 'KINTEX 제2전시장 9홀 (경기도 고양시 일산서구 킨텍스로 217-59)', cat: 'retreat', desc: '무박 3일로 진행돼요. 참가비 7만원, 얼리버드 5만원(12월 31일까지).', apply: 'https://docs.google.com/forms/d/e/1FAIpQLSfj5Y25DkNgJP9etaTNXkxO6PAHaT2TE2jGN1HRtIvmmOdqQg/viewform?usp=header' }
   ],
   // 날짜가 아직 안 정해진 공지 (캘린더 아래에 보여요)
   notices: [
