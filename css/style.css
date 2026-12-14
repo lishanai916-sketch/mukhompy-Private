@@ -113,7 +113,7 @@ a { color: var(--link); }
 
 /* 탭: 모바일은 위쪽 가로, 넓은 화면은 오른쪽 세로 */
 .tabs {
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px;
 }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
@@ -154,9 +154,9 @@ a { color: var(--link); }
   .profile .mini-stats { justify-content: center; }
   .profile .p-links { display: grid; gap: 6px; text-align: left; margin-top: 8px; }
   .tabs {
-    position: absolute; right: -76px; top: 18px; display: flex; flex-direction: column; gap: 4px;
+    position: absolute; right: -92px; top: 18px; display: flex; flex-direction: column; gap: 4px;
   }
-  .tab { min-width: 72px; flex-direction: row; font-size: .85rem; padding: 6px 8px; border-radius: 0 8px 8px 0; border-bottom-width: 1px; border-left: none; border-right-width: 3px; justify-content: flex-start; }
+  .tab { min-width: 88px; flex-direction: row; font-size: .85rem; padding: 6px 8px; border-radius: 0 8px 8px 0; border-bottom-width: 1px; border-left: none; border-right-width: 3px; justify-content: flex-start; }
   .tab .t-ico { display: none; }
   .book::after {
     content: ''; position: absolute; left: 244px; top: 40px; bottom: 40px; width: 14px;
@@ -572,3 +572,8 @@ html.focus-lock, html.focus-lock body { overflow: hidden; }
 .bgm-box.min { width: 160px; }
 .bgm-box.min iframe { height: 1px; opacity: .01; }
 @media print { #bgm-root { display: none; } }
+
+/* Message 게시글 목록 */
+.msg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.msg-list a { display: block; padding: 8px 6px; border-bottom: 1px dashed var(--line, #ddd); color: inherit; text-decoration: none; }
+.msg-list li:last-child a { border-bottom: 0; }

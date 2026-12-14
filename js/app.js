@@ -330,10 +330,13 @@
 
   const TABS = [
     { id: 'home', label: '홈', ico: '🏠' },
-    { id: 'qt', label: '카이로스', ico: '⏳' },
-    { id: 'diary', label: '다이어리', ico: '📅' },
-    { id: 'share', label: '나눔·통독', ico: '📝' },
-    { id: 'church', label: '공동체', ico: '⛪' },
+    { id: 'church', label: 'Youth 소식', ico: '📢' },
+    { id: 'message', label: 'Message', ico: '🕯️' },
+    { id: 'qt', label: '카이로스QT', ico: '⏳' },
+    { id: 'diary', label: '동행일기', ico: '📅' },
+    { id: 'share', label: '은혜나눔', ico: '📝' },
+    { id: 'read', label: '성경통독', ico: '📚' },
+    { id: 'praise', label: '찬양플리', ico: '🎵' },
     { id: 'guest', label: '방명록', ico: '💌' },
     { id: 'settings', label: '설정', ico: '⚙️' }
   ];
@@ -359,12 +362,12 @@
 
     const views = {
       home: [viewHome, mountHome], qt: [viewQt, mountQt], diary: [viewDiary, mountDiary],
-      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [viewShare, mountShare], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
+      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [r => { shareKind = 'qt'; return viewShare(r); }, mountShare], read: [r => { shareKind = 'read'; return viewShare(r); }, mountShare], message: [viewMessage, null], praise: [viewPraise, mountChurch], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
       help: [() => `<h2 class="sec-title">도움이 필요할 때</h2>${helpHtml()}`, null],
       privacy: [viewPrivacy, null], season: [viewSeason, null]
     };
     const v = views[r.name] || views.home;
-    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : (r.name === 'sermon' || r.name === 'season') ? 'home' : r.name, v[0](r));
+    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name === 'sermon' ? 'message' : r.name === 'season' ? 'home' : r.name, v[0](r));
     mountShell();
     if (v[1]) v[1]($('#main'), r);
   }
@@ -441,7 +444,7 @@
     const past = list.filter(s => s.date <= ds);
     return past.length ? past[past.length - 1] : list[0];
   }
-  function sermonCard(s) {
+  function sermonCard(s, full) {
     if (!s) return '';
     const pts = s.points || (s.body || []).filter(([k, t]) => k === 'h' && /^(첫째|둘째|셋째)/.test(t)).map(([, t]) => t);
     return `<div class="card sermon-card">
@@ -449,10 +452,11 @@
       <div class="sermon-title">${esc(s.title)}</div>
       <div class="small">📖 ${esc(s.passage || '')}${s.linked ? ` · ${esc(s.linked)}` : ''}</div>
       <div class="sermon-key">${esc(s.key || '')}</div>
-      ${pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => { const [h, ...r] = t.replace(/^(첫째|둘째|셋째),\s*/, '').split(' — '); return `<li><b>${esc(h)}</b>${r.length ? `<br><span class="muted">${esc(r.join(' — '))}</span>` : ''}</li>`; }).join('')}</ol></div>` : ''}
-      ${s.preached && s.preached.joy ? `<div class="small">💡 ${esc(s.preached.joy.replace(/^한 줄 요약:\s*/, ''))}</div>` : ''}
-      ${s.preached && s.preached.study ? `<details class="word-study small"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${s.preached.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+      ${full && pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => { const [h, ...r] = t.replace(/^(첫째|둘째|셋째),\s*/, '').split(' — '); return `<li><b>${esc(h)}</b>${r.length ? `<br><span class="muted">${esc(r.join(' — '))}</span>` : ''}</li>`; }).join('')}</ol></div>` : ''}
+      ${full && s.preached && s.preached.joy ? `<div class="small">💡 ${esc(s.preached.joy.replace(/^한 줄 요약:\s*/, ''))}</div>` : ''}
+      ${full && s.preached && s.preached.study ? `<details class="word-study small"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${s.preached.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
+      ${full ? '' : `<a class="btn small" href="#/message" style="align-self:flex-start">🕯️ Message에서 설교 핵심 보기 →</a>`}
     </div>`;
   }
   function viewSermon(r) {
@@ -461,7 +465,7 @@
     const body = (s.body || []).map(([k, t]) => k === 'h' ? `<h3 class="sermon-h">${esc(t)}</h3>` : k === 'q' ? `<blockquote class="sermon-q">${esc(t)}</blockquote>` : `<p class="sermon-p">${esc(t)}</p>`).join('');
     const sl = s.slides; const pr = s.preached;
     return `<div class="stack">
-      <a class="small" href="#/home">← 홈으로</a>
+      <a class="small" href="#/message">← Message 목록</a>
       <div class="tiny muted">${esc(SM.series || '')}</div>
       <h2 class="sec-title">🕯️ ${esc(s.week)} · ${esc(s.candle)} <small>${prettyDate(s.date)}</small></h2>
       <div class="card yellow stack">
@@ -476,7 +480,7 @@
       <div class="sermon-body">${body}</div>
       ${(s.words || []).length ? `<details class="card paper small"><summary><b>원어 포인트</b></summary><ul style="margin:6px 0 0;padding-left:18px">${s.words.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
       ${(s.questions || []).length ? `<div class="card mint stack"><b>💬 나눔 질문</b><ol style="margin:0;padding-left:18px">${s.questions.map(q => `<li class="small">${esc(q)}</li>`).join('')}</ol>
-        <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 나눔에 내 생각 올리기</a></div>` : ''}
+        <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a></div>` : ''}
       ${s.card ? `<div class="card yellow small">✅ <b>이번 주 실천 카드</b><br>${esc(s.card)}</div>` : ''}
       <h3 class="sermon-h">시리즈 설교</h3>
       <div class="chips">${(SM.sermons || []).map(x => `<a class="chip" href="#/sermon?d=${x.date}" aria-pressed="${x.date === s.date}">${esc(x.week.replace('대림절 ', ''))} · ${esc(x.title)}</a>`).join('')}</div>
@@ -546,10 +550,10 @@
     const e = S.entries[from] || S.entries[todayStr()];
     const plan = planFor(todayStr());
     return `<div class="stack">
-      <h2 class="sec-title">📝 청소년부 나눔 게시판</h2>
+      <h2 class="sec-title">${shareKind === 'read' ? '📚 성경통독' : '📝 은혜나눔'} 게시판</h2>
       <div class="chips kind-pick" role="tablist">
-        <button type="button" class="chip" data-kind="qt" aria-pressed="${shareKind === 'qt'}">✍️ 묵상 나눔</button>
-        <button type="button" class="chip" data-kind="read" aria-pressed="${shareKind === 'read'}">📚 성경통독 인증</button>
+        <a class="chip" href="#/share" aria-pressed="${shareKind === 'qt'}">✍️ 은혜나눔</a>
+        <a class="chip" href="#/read" aria-pressed="${shareKind === 'read'}">📚 성경통독 인증</a>
       </div>
       ${shareKind === 'qt'
         ? `<div class="card paper small">오늘 말씀 <b>${esc(plan.ref)}</b> · ${esc(plan.title)}<br>묵상을 올리고 친구들의 나눔을 읽어 봐. <b>공개글</b>은 청소년부 친구들 모두에게, <b>비밀글</b>은 선생님(관리자)에게만 보여.</div>`
@@ -940,8 +944,8 @@
         <div class="stat"><b>${st.month}</b><span>이번 달</span></div>
       </div>
       <a class="btn block" href="#/walk">✝️ 오늘의 예수동행 일기 ${S.walk[today] ? `(순간 ${S.walk[today].moments.length}개)` : '쓰기'}</a>
-      <h2 class="sec-title">⛪ 공동체 소식 <a class="small" href="#/church">전체 보기</a></h2>
-      ${(C.praise || []).length ? `<a class="card sky small" href="#/church" style="text-decoration:none;color:inherit">🎵 이번 주 찬양: <b>${esc(((C.praise[currentPraiseIndex()] || {}).songs || []).map(x => x.title).join(' · '))}</b></a>` : ''}
+      <h2 class="sec-title">📢 Youth 소식 <a class="small" href="#/church">전체 보기</a></h2>
+      ${(C.praise || []).length ? `<a class="card sky small" href="#/praise" style="text-decoration:none;color:inherit">🎵 이번 주 찬양: <b>${esc(((C.praise[currentPraiseIndex()] || {}).songs || []).map(x => x.title).join(' · '))}</b></a>` : ''}
       ${upcoming(3).map(eventItem).join('')}
       <h2 class="sec-title">최근 방명록 <a class="small" href="#/guest">전체 보기</a></h2>
       ${recent.length ? recent.map(g => gbItem(g)).join('') : `<div class="card paper small center">아직 방명록이 비어 있어.<br><button class="btn small" data-share-hompy style="margin-top:8px">💌 친구에게 응원받기 링크 보내기</button></div>`}
@@ -1079,7 +1083,7 @@
       ${e.apply ? `<div class="card yellow">📝 오늘의 다짐<br><b>${esc(e.apply)}</b></div>` : ''}
       <div class="stat-grid"><div class="stat"><b>${st.cur}</b><span>연속 기록</span></div><div class="stat"><b>${st.total}</b><span>전체 묵상</span></div><div class="stat"><b>${plantSvg(st.total).name}</b><span>내 화분</span></div></div>
       <div class="row" style="justify-content:center"><a class="btn" href="#/diary">📅 달력 보기</a><a class="btn primary" href="#/home">🏠 미니룸 가기</a></div>
-      <a class="btn" href="#/share?from=${e.date}">📝 청소년부 묵상 나눔에 올리기</a>
+      <a class="btn" href="#/share?from=${e.date}">📝 은혜나눔에 올리기</a>
       <button class="btn ghost small" data-share-hompy>💌 친구에게 응원받기 링크 보내기</button>
     </div>`;
   }
@@ -1390,7 +1394,7 @@
           ${week.map((d, i) => `<div class="kw ${d === today ? 'now' : ''}"><div class="kw-bar"><i style="height:${Math.round(secs[i] / max * 100)}%"></i></div><span>${DOW[i]}</span></div>`).join('')}
         </div>
         <div class="tiny muted center">이번 주 합계 ${fmtDur(weekSum)}</div>
-        <a class="btn small ghost" href="#/church">🎵 이번 주 찬양 들으며 머물기</a>
+        <a class="btn small ghost" href="#/praise">🎵 찬양플리 들으며 머물기</a>
       </div>
     </section>
     <div id="k-rank">${rankHtml()}</div>`;
@@ -1853,9 +1857,29 @@
     if (!calMonth2) calMonth2 = today.slice(0, 7);
     const { y, m, cells } = calCells(calMonth2, today, 'data-evday');
     const monthEvents = (C.events || []).filter(ev => ev.date.startsWith(calMonth2) || (ev.end || '').startsWith(calMonth2)).sort((a, b) => a.date.localeCompare(b.date));
-    const wp = planFor(today);
     return `<div class="stack">
-      <h2 class="sec-title">🎵 이번 주 추천 찬양 <small>${w ? `${prettyDate(w.from)} ~ ${prettyDate(w.to)}` : ''}</small></h2>
+      <h2 class="sec-title">📢 Youth 소식 <small>사랑하는교회 청소년부</small></h2>
+      ${(C.notices || []).length ? `<div class="card yellow small"><b>📢 청소년부 공지</b><ul style="margin:4px 0 0;padding-left:18px">${C.notices.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+      ${(C.events || []).some(ev => ev.apply) ? applyCard() : ''}
+      <a class="card sky small" href="#/praise" style="text-decoration:none;color:inherit">🎵 이번 주 찬양플리 듣기 →</a>
+      <h2 class="sec-title">📆 청소년부 캘린더 ${C.calendarIsSample ? '<small><span class="sample-badge">예시 일정</span></small>' : ''}</h2>
+      <div class="card">
+        <div class="cal-head"><button class="btn small" data-mon2="-1" aria-label="이전 달">◀</button><b>${y}년 ${m}월</b><button class="btn small" data-mon2="1" aria-label="다음 달">▶</button></div>
+        <div class="cal ev-cal">${cells}</div>
+        <div class="tiny muted" style="margin-top:6px">🙏 예배 · ⛺ 수련회 · 🎉 행사 · 🤝 섬김 · 📢 공지 · 날짜를 누르면 자세히 볼 수 있어</div>
+      </div>
+      ${C.weekly ? `<div class="card sky small">🙏 ${esc(C.weekly)}</div>` : ''}
+      ${monthEvents.length ? monthEvents.map(eventItem).join('') : '<div class="card paper small center">이 달에는 등록된 일정이 없어.</div>'}
+    </div>`;
+  }
+  function viewPraise() {
+    const P = C.praise || [];
+    if (praiseWeek === null) praiseWeek = currentPraiseIndex();
+    const w = P[praiseWeek];
+    const song = w && w.songs[praiseSong];
+    const wp = planFor(todayStr());
+    return `<div class="stack">
+      <h2 class="sec-title">🎵 찬양플리 · 이번 주 추천 찬양 <small>${w ? `${prettyDate(w.from)} ~ ${prettyDate(w.to)}` : ''}</small></h2>
       ${w ? `<div class="card sky stack">
         <span class="small">이번 주 말씀 주제: <b>${esc(w.theme)}</b><br><span class="tiny muted">오늘의 말씀: ${esc(wp.title)} (${esc(wp.ref)})</span></span>
         <div class="player" id="player">${praisePlaying && song && song.yt
@@ -1865,18 +1889,20 @@
         <div class="w-label">📃 이번 주 플레이리스트</div>
         <ol class="playlist">${w.songs.map((sg, i) => `<li><button class="${i === praiseSong ? 'on' : ''}" data-song="${i}">${i === praiseSong && praisePlaying ? '🔊' : '🎵'} ${esc(sg.title)} <span class="muted small">· ${esc(sg.artist)}</span></button></li>`).join('')}</ol>
         ${P.length > 1 ? `<div class="chips">${P.map((x, i) => `<button class="chip" data-week="${i}" aria-pressed="${i === praiseWeek}">${esc(x.from.slice(5).replace('-', '/'))} 주</button>`).join('')}</div>` : ''}
-        <span class="tiny muted">▶를 눌러야 유튜브 플레이어가 열려. 카이로스 타이머를 켜고 찬양을 들으며 머물러도 좋아.</span>
+        <span class="tiny muted">▶를 눌러야 유튜브 플레이어가 열려. 위쪽 🎵 BGM ▶을 누르면 다른 페이지에서도 계속 들을 수 있어.</span>
       </div>` : '<div class="card paper small">이번 주 추천 찬양이 아직 없어요.</div>'}
-
-      <h2 class="sec-title">📆 공동체 캘린더 ${C.calendarIsSample ? '<small><span class="sample-badge">예시 일정</span></small>' : ''}</h2>
-      <div class="card">
-        <div class="cal-head"><button class="btn small" data-mon2="-1" aria-label="이전 달">◀</button><b>${y}년 ${m}월</b><button class="btn small" data-mon2="1" aria-label="다음 달">▶</button></div>
-        <div class="cal ev-cal">${cells}</div>
-        <div class="tiny muted" style="margin-top:6px">🙏 예배 · ⛺ 수련회 · 🎉 행사 · 🤝 섬김 · 📢 공지 · 날짜를 누르면 자세히 볼 수 있어</div>
-      </div>
-      ${C.weekly ? `<div class="card sky small">🙏 ${esc(C.weekly)}</div>` : ''}
-      ${monthEvents.length ? monthEvents.map(eventItem).join('') : '<div class="card paper small center">이 달에는 등록된 일정이 없어.</div>'}
-      ${(C.notices || []).length ? `<div class="card yellow small"><b>📢 청소년부 공지</b><ul style="margin:4px 0 0;padding-left:18px">${C.notices.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+    </div>`;
+  }
+  /* ---------------- Message: 주일 설교 게시글 ---------------- */
+  function viewMessage() {
+    const cur = sermonFor(todayStr());
+    const list = (SM.sermons || []).filter(x => x.date <= todayStr() || x === cur).sort((a, b) => b.date.localeCompare(a.date));
+    return `<div class="stack">
+      <h2 class="sec-title">🕯️ Message <small>${esc(SM.series || '주일 설교')}</small></h2>
+      ${sermonCard(cur, true)}
+      ${cur ? `<a class="btn small" href="#/sermon?d=${cur.date}" style="align-self:flex-start">📜 설교 전문 보기</a>` : ''}
+      ${list.length > 1 ? `<h2 class="sec-title">지난 Message</h2>
+      <div class="card"><ul class="msg-list">${list.filter(x => x !== cur).map(x => `<li><a href="#/sermon?d=${x.date}"><b>${esc(x.title)}</b><br><span class="tiny muted">${prettyDate(x.date)} · ${esc(x.week)} · ${esc(x.passage || '')}</span></a></li>`).join('')}</ul></div>` : ''}
     </div>`;
   }
   function mountChurch(main) {
