@@ -12,6 +12,9 @@ window.MH_CHURCH = {
    * 'off'  = 원래 하늘색 미니홈피로 돌아가기 — 이 한 줄만 바꿔서 다시 배포하면 돼요.
    * 'advent' · 'christmas' · 'lent' · 'easter' · 'pentecost' 등 = 그 절기로 고정 */
   season: 'auto',
+  /* 대림절 기간 홈피 바깥 색: 'christmas' = 성탄 느낌(초록·빨강, 안쪽 흰색·금색), 'season' = 절기 색(보라)
+   * 미니룸의 대림초·보라 휘장과 절기 안내는 그대로 대림절이에요. */
+  adventLook: 'christmas',
 
   /* 입장 코드: 학생은 이 코드(또는 QR)로 처음 들어옵니다.
    * 보안을 위해 코드 자체가 아니라 SHA-256('mukhompy:' + 코드) 값만 적어 둡니다.

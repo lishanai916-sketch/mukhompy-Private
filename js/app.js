@@ -14,7 +14,7 @@
     return {
       v: 1, profile: null, entries: {}, guestbook: [], draft: null, sample: false,
       kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [], reading: {},
-      settings: { theme: 'auto', fs: 'm', pinHash: null, pinSalt: null }
+      settings: { theme: 'auto', fs: 'm', pinHash: null, pinSalt: null, charStyle: 'art' }
     };
   }
   function load() {
@@ -77,13 +77,25 @@
   // 성경인물 캐릭터 그림 (img/chars/키.webp). 예전 캐릭터 키는 비슷한 인물로 바꿔서 보여 줌
   const CHAR_ALIAS = { samuel: 'daniel', joseph: 'paul', john: 'david', barnabas: 'esther' };
   function charKey(a) { const k = CHAR_ALIAS[a] || a; return D.AVATARS.includes(k) ? k : null; }
-  function charSrc(k) { return `img/chars/${k}.webp`; }
-  function charImg(a, size) { const k = charKey(a) || D.AVATARS[0]; return `<img class="char-img" src="${charSrc(k)}" width="${size}" height="${size}" alt="" draggable="false">`; }
+  // 그림체: 'art' = 일러스트, 'clay' = 점토 인형 (설정·캐릭터 고르기에서 바꿈)
+  const CHAR_STYLES = [['art', '🎨 일러스트'], ['clay', '🧸 점토 인형']];
+  function charSrc(k) { return S.settings.charStyle === 'clay' ? `img/chars/clay/${k}.webp` : `img/chars/${k}.webp`; }
+  function charStylePick() {
+    return `<div class="char-style" role="group" aria-label="캐릭터 그림체">${CHAR_STYLES.map(([v, l]) => `<button type="button" class="chip" data-cs="${v}" aria-pressed="${(S.settings.charStyle || 'art') === v}">${l}</button>`).join('')}</div>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-cs]'); if (!b) return;
+    S.settings.charStyle = b.dataset.cs; save();
+    $$('[data-cs]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.cs === S.settings.charStyle)));
+    $$('img.char-img[data-k]').forEach(im => { im.src = charSrc(im.dataset.k); });
+    $$('image[data-k]').forEach(im => im.setAttribute('href', charSrc(im.dataset.k)));
+  });
+  function charImg(a, size) { const k = charKey(a) || D.AVATARS[0]; return `<img class="char-img" data-k="${k}" src="${charSrc(k)}" width="${size}" height="${size}" alt="" draggable="false">`; }
   // 캐릭터 그리기: 성경인물 키면 그림, 예전 이모지면 그대로
   function avatarHtml(a, size) { return charKey(a) ? charImg(a, size) : `<span style="font-size:${Math.round(size * 0.8)}px;line-height:1">${esc(a || '🙂')}</span>`; }
   function avatarName(a) { return FIG_NAME[a] || '캐릭터'; }
   function avatarPick(id, cur) {
-    return `<div class="avatar-pick" id="${id}">${D.AVATARS.map(a => `<button type="button" aria-pressed="${a === cur}" data-av="${a}" aria-label="${esc(avatarName(a))}" title="${esc(avatarName(a))}">${charImg(a, 48)}<span>${esc(avatarName(a))}</span></button>`).join('')}</div>`;
+    return `${charStylePick()}<div class="avatar-pick" id="${id}">${D.AVATARS.map(a => `<button type="button" aria-pressed="${a === cur}" data-av="${a}" aria-label="${esc(avatarName(a))}" title="${esc(avatarName(a))}">${charImg(a, 64)}<span>${esc(avatarName(a))}</span></button>`).join('')}</div>`;
   }
   function moodOf(id) { return D.MOODS.find(m => m.id === id); }
   function concernOf(id) { return D.CONCERNS.find(c => c.id === id); }
@@ -154,7 +166,7 @@
     const r = document.documentElement;
     if (S.settings.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', S.settings.theme);
     if (S.settings.fs === 'm') r.removeAttribute('data-fs'); else r.setAttribute('data-fs', S.settings.fs);
-    if (SEASON) { r.setAttribute('data-season', SEASON.id); r.setAttribute('data-lit', SEASON.lit); } else { r.removeAttribute('data-season'); r.removeAttribute('data-lit'); }
+    if (SEASON) { r.setAttribute('data-season', SEASON.id); r.setAttribute('data-lit', SEASON.id === 'advent' && (window.MH_CHURCH || {}).adventLook === 'christmas' ? 'christmas' : SEASON.lit); } else { r.removeAttribute('data-season'); r.removeAttribute('data-lit'); }
   }
   // 교회력 절기: js/church.js 의 season 한 줄로 자동/고정/끄기 (js/seasons.js)
   const SEASON = window.MH_SEASONS ? window.MH_SEASONS.current(new URLSearchParams(location.search).get('season') || (window.MH_CHURCH || {}).season || 'auto') : null;
@@ -301,7 +313,7 @@
       ${seasonRoomSvg(night)}
       ${plant.svg}
       ${bubble}
-      <g class="bob">${charKey(avatar) ? `<image href="${charSrc(charKey(avatar))}" x="122" y="78" width="80" height="80"/>` : `<text x="160" y="148" font-size="40" text-anchor="middle">${esc(avatar)}</text>`}</g>
+      <g class="bob">${charKey(avatar) ? `<image data-k="${charKey(avatar)}" href="${charSrc(charKey(avatar))}" x="122" y="78" width="80" height="80"/>` : `<text x="160" y="148" font-size="40" text-anchor="middle">${esc(avatar)}</text>`}</g>
     </svg>`;
   }
 
