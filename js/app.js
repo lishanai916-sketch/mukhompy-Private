@@ -700,7 +700,7 @@
       <h2 style="margin:2px 0;font-size:1.3rem">${esc(f.name)}</h2>
       <div class="small"><b>${esc(f.title)}</b></div>
       <p class="small" style="margin:8px 0 4px">${esc(f.desc)}</p>
-      <div class="tiny muted">📖 읽어 보기: ${esc(f.ref)} · 내 캐릭터: 픽셀 ${esc(f.name)}</div>
+      <div class="tiny muted">📖 읽어 보기: ${esc(f.ref)} · 내 캐릭터: ${esc(f.name)}</div>
     </div>`;
   }
   // box 안에서 테스트를 진행하고 onDone(type)을 부른다. onSkip이 있으면 건너뛰기 버튼을 보여 준다.
@@ -712,7 +712,7 @@
         <div class="center">
           <div style="font-size:52px" class="bob" aria-hidden="true">📖</div>
           <h1 style="margin:4px 0;font-size:1.35rem">나는 어떤 성경인물을 닮았을까?</h1>
-          <p class="muted small" style="margin:0">청소년 홈피에 들어가기 전에 12문항 MBTI 성경인물 테스트를 해 보자!<br>나와 닮은 성경인물이 내 픽셀 캐릭터가 돼. (1분이면 끝)</p>
+          <p class="muted small" style="margin:0">청소년 홈피에 들어가기 전에 12문항 MBTI 성경인물 테스트를 해 보자!<br>나와 닮은 성경인물이 내 캐릭터가 돼. (1분이면 끝)</p>
         </div>
         <button class="btn primary block" data-mb-start>테스트 시작하기</button>
         <details class="card paper small"><summary><b>내 MBTI를 이미 알아</b></summary>
