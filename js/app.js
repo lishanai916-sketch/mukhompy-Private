@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.0';
+  const VERSION = '1.7.2';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -71,7 +71,8 @@
   function planByDay(day) { const i = ((day - 1) % D.PLAN.length + D.PLAN.length) % D.PLAN.length; return Object.assign({ day: i + 1, url: `${D.PLAN_URL}/day/${i + 1}` }, D.PLAN[i]); }
   function planFor(dateStr) { return planByDay(planIndex(dateStr) + 1); }
   function bibleUrl(book, ch) {
-    return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${encodeURIComponent(book)}&chap=${encodeURIComponent(ch)}`;
+    // YouVersion(bible.com) 새번역(142, RNKSV). 휴대폰에 성경 앱이 있으면 앱으로 열려
+    return `https://www.bible.com/ko/bible/142/${encodeURIComponent(String(book).toUpperCase())}.${encodeURIComponent(ch)}.RNKSV`;
   }
   const FIG_NAME = {}; Object.values(D.MBTI_FIGURES).forEach(f => { FIG_NAME[f.avatar] = f.name; });
   // 성경인물 캐릭터 그림 (img/chars/키.webp). 예전 캐릭터 키는 비슷한 인물로 바꿔서 보여 줌
@@ -381,7 +382,7 @@
     const todayMood = te ? moodOf(te.mood) : (S.draft && S.draft.date === todayStr() && S.draft.mood ? moodOf(S.draft.mood) : null);
     return `<div class="hompy">
       <div class="topbar">
-        <div class="counter">${seasonPill()}<span>TODAY <b>${st.todayDone ? 1 : 0}</b></span><span>TOTAL <b>${st.total}</b></span>${S.timer && active !== 'qt' ? `<a class="k-pill" href="#/qt">⏳ <span data-kclock>${fmtClock(kElapsed())}</span></a>` : ''}</div>
+        <div class="counter">${seasonPill()}${bgmPill()}<span>TODAY <b>${st.todayDone ? 1 : 0}</b></span><span>TOTAL <b>${st.total}</b></span>${S.timer && active !== 'qt' ? `<a class="k-pill" href="#/qt">⏳ <span data-kclock>${fmtClock(kElapsed())}</span></a>` : ''}</div>
         <div class="hompy-title">사랑하는교회 청소년 홈피</div>
       </div>
       <div class="book">
@@ -552,7 +553,7 @@
       </div>
       ${shareKind === 'qt'
         ? `<div class="card paper small">오늘 말씀 <b>${esc(plan.ref)}</b> · ${esc(plan.title)}<br>묵상을 올리고 친구들의 나눔을 읽어 봐. <b>공개글</b>은 청소년부 친구들 모두에게, <b>비밀글</b>은 선생님(관리자)에게만 보여.</div>`
-        : (() => { const nx = nextRead(); const tot = readTotal(); return `<div class="card mint small stack"><span>📚 <b>성경통독</b> · 오늘 읽은 범위를 올리고 친구들과 서로 응원해. 본문은 대한성서공회 온라인 성경 링크로 읽어.</span>
+        : (() => { const nx = nextRead(); const tot = readTotal(); return `<div class="card mint small stack"><span>📚 <b>성경통독</b> · 오늘 읽은 범위를 올리고 친구들과 서로 응원해. ‘이어 읽기’를 누르면 성경 앱(YouVersion)에서 그 장이 열려. 읽고 돌아와서 인증해 줘.</span>
           <span>내 통독 진도 <b>${tot}</b> / 1189장 (${(tot / 11.89).toFixed(1)}%)</span><div class="read-bar"><span style="width:${Math.min(100, tot / 11.89)}%"></span></div>
           <a class="btn small" href="${bibleUrl(nx.b, nx.ch)}" target="_blank" rel="noopener" style="align-self:flex-start">📖 이어 읽기: ${esc(BOOK[nx.b].n)} ${nx.ch}장 ↗</a></div>`; })()}
       <div class="card">
@@ -1481,7 +1482,7 @@
   function focusHtml() {
     const t = S.timer; const running = t && t.startedAt; const p = planFor(todayStr());
     return `<div class="focus ${running ? 'running' : 'paused'}" role="dialog" aria-modal="true" aria-label="카이로스 집중 모드">
-      <div class="f-top"><span>⏳ 카이로스 집중 모드</span><button class="btn small ghost" data-f="hide" aria-label="집중 화면 잠깐 내리기">내리기 ▾</button></div>
+      <div class="f-top"><span>⏳ 카이로스 집중 모드</span>${bgmPill()}<button class="btn small ghost" data-f="hide" aria-label="집중 화면 잠깐 내리기">내리기 ▾</button></div>
       <div class="f-mid">
         <div class="k-light" aria-hidden="true"><i></i></div>
         <div class="f-clock" data-kclock role="timer" aria-live="off">${fmtClock(kElapsed())}</div>
@@ -1737,6 +1738,38 @@
     if (idx < 0) { const past = P.map((w, i) => [w, i]).filter(([w]) => w.from <= t); idx = past.length ? past[past.length - 1][1] : 0; }
     return idx;
   }
+
+  /* ---------------- 미니홈피 BGM (이번 주 찬양, ▶를 눌러야 재생) ----------------
+   * 화면을 옮겨 다녀도 끊기지 않게 #app 바깥에 작은 플레이어를 띄움.
+   * 폰은 자동재생을 막기 때문에 학생이 직접 ▶를 눌러야 시작돼. 누르기 전에는 유튜브로 아무것도 보내지 않아. */
+  let bgmOn = false; let bgmMin = false;
+  function bgmSong() {
+    const w = (C.praise || [])[currentPraiseIndex()];
+    return w && (w.songs || []).find(x => x.yt);
+  }
+  function bgmPill() {
+    if (!bgmSong()) return '';
+    return `<button type="button" class="bgm-pill" data-bgm="toggle" aria-pressed="${bgmOn}">${bgmOn ? '🎵 BGM 끄기' : '🎵 BGM ▶'}</button>`;
+  }
+  function renderBgm() {
+    let root = document.getElementById('bgm-root');
+    if (!root) { root = document.createElement('div'); root.id = 'bgm-root'; document.body.appendChild(root); }
+    const song = bgmSong();
+    if (!bgmOn || !song) { root.innerHTML = ''; return; }
+    if (!root.querySelector('iframe')) {
+      root.innerHTML = `<div class="bgm-box"><div class="bgm-head"><span>🎵 ${esc(song.title)}</span><span><button type="button" data-bgm="min" aria-label="작게 보기">▾</button><button type="button" data-bgm="toggle" aria-label="BGM 끄기">✕</button></span></div>
+        <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(song.yt)}?autoplay=1&rel=0&playsinline=1&loop=1${song.list ? '&list=' + encodeURIComponent(song.list) : '&playlist=' + encodeURIComponent(song.yt)}" title="미니홈피 BGM: ${esc(song.title)}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+    }
+    root.querySelector('.bgm-box').classList.toggle('min', bgmMin);
+  }
+  function syncBgmPills() { $$('[data-bgm="toggle"].bgm-pill').forEach(b => { b.setAttribute('aria-pressed', String(bgmOn)); b.textContent = bgmOn ? '🎵 BGM 끄기' : '🎵 BGM ▶'; }); }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-bgm]'); if (!b) return;
+    e.preventDefault();
+    if (b.dataset.bgm === 'toggle') { bgmOn = !bgmOn; bgmMin = false; }
+    if (b.dataset.bgm === 'min') bgmMin = !bgmMin;
+    renderBgm(); syncBgmPills();
+  });
   let pendingHash = null;
   let praiseWeek = null, praiseSong = 0, praisePlaying = false;
   let calMonth2 = null;
@@ -1898,7 +1931,7 @@
 
       <h2 class="sec-title">정보</h2>
       <p class="small" style="margin:0"><a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>
-      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공) 링크, 고민 카드 장절은 대한성서공회 온라인 성경 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
+      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공) 링크, 고민 카드·성경통독 장절은 YouVersion 성경 앱(새번역) 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
     </div>`;
   }
   function mountSettings(main) {
@@ -2053,7 +2086,7 @@
       <div><b>얼마나 보관해?</b><br>네가 지울 때까지. 일기 하나씩, 응원 하나씩 지울 수 있고, 설정 → '모든 기록 지우기'로 한 번에 지울 수 있어. 브라우저 데이터를 지워도 사라져.</div>
       <div><b>백업 파일</b><br>설정에서 저장하는 백업 파일에는 일기가 그대로 들어 있어. 안전한 곳에 두고 다른 사람에게 보내지 마.</div>
       <div><b>위기 키워드 안내</b><br>QT 일기나 예수동행 일기에 많이 힘든 표현이 있으면 이 기기 안에서만 확인해서 상담 전화(109, 1388)를 안내해. 누구에게도 알림이 가지 않아.</div>
-      <div><b>외부 링크</b><br>말씀 링크를 누르면 YouVersion(bible.com)이나 대한성서공회 웹사이트로 이동해. 그 사이트의 정책은 그쪽을 따라.</div>
+      <div><b>외부 링크</b><br>말씀 링크를 누르면 YouVersion(bible.com) 성경 앱이나 웹사이트로 이동해. 그 사이트의 정책은 그쪽을 따라.</div>
       <div><b>찬양 플레이어</b><br>찬양은 ▶를 눌렀을 때만 유튜브 플레이어(youtube-nocookie.com)를 불러와. 누르기 전에는 유튜브로 아무것도 전송되지 않아.</div>
       <div><b>선생님께 비밀글</b><br>비밀글은 이 기기에만 저장돼. '문자로 보내기'를 누르면 네 폰의 문자앱이 열리고, 네가 직접 전송 버튼을 눌러야 선생님께 가. 앱이 몰래 보내는 일은 없어.</div>
       <div><b>입장 코드</b><br>입장 코드는 교회 공동체용 앱임을 확인하는 데만 쓰고, 코드를 넣었다는 표시만 이 기기에 남겨. 입장 코드는 가벼운 문일 뿐 보안 잠금이 아니야.</div>

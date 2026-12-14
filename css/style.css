@@ -560,3 +560,15 @@ html.focus-lock, html.focus-lock body { overflow: hidden; }
 .rk-nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rk-live { font-size: .7rem; color: var(--danger); }
 .rk-time { color: var(--accent); white-space: nowrap; }
+/* ---------- 미니홈피 BGM ---------- */
+.bgm-pill { background: #fff !important; color: var(--ink); border: 1px solid var(--frame-dark); border-radius: 99px; padding: 1px 8px; font-size: .78rem; cursor: pointer; white-space: nowrap; }
+.bgm-pill[aria-pressed="true"] { background: #ffe08a !important; }
+.focus .f-top .bgm-pill { margin-left: auto; margin-right: 6px; }
+#bgm-root .bgm-box { position: fixed; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 45; width: 220px; background: #1d2433; color: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.bgm-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 8px; font-size: .75rem; }
+.bgm-head span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bgm-head button { background: none; border: 0; color: #fff; cursor: pointer; font-size: .85rem; padding: 2px 4px; }
+.bgm-box iframe { display: block; width: 220px; height: 124px; border: 0; }
+.bgm-box.min { width: 160px; }
+.bgm-box.min iframe { height: 1px; opacity: .01; }
+@media print { #bgm-root { display: none; } }
