@@ -521,3 +521,4 @@ textarea.lined {
 @media print { :root[data-season] body::before { display: none; } }
 :root[data-lit="purple"] .footer-note, :root[data-lit="green"] .footer-note, :root[data-lit="red"] .footer-note, :root[data-lit="passion"] .footer-note, :root[data-lit="black"] .footer-note, :root[data-lit="christmas"] .footer-note { color: #f3eefc; }
 :root[data-lit="purple"] .footer-note a, :root[data-lit="green"] .footer-note a, :root[data-lit="red"] .footer-note a, :root[data-lit="passion"] .footer-note a, :root[data-lit="black"] .footer-note a, :root[data-lit="christmas"] .footer-note a { color: #ffe08a; }
+.sermon-points { margin: 4px 0 0; padding-left: 1.4em; display: grid; gap: 2px; }

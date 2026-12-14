@@ -430,14 +430,15 @@
   }
   function sermonCard(s) {
     if (!s) return '';
-    return `<a class="card sermon-card" href="#/sermon?d=${s.date}">
+    const pts = (s.body || []).filter(([k, t]) => k === 'h' && /^(첫째|둘째|셋째)/.test(t)).map(([, t]) => t);
+    return `<div class="card sermon-card">
       <div class="row between"><span class="tiny"><b>🕯️ 이번 주 설교</b> · ${esc(s.week)} ${esc(s.candle)}</span><span class="tiny muted">${prettyDate(s.date)}</span></div>
       <div class="sermon-title">${esc(s.title)}</div>
       <div class="small">📖 ${esc(s.passage || '')}${s.linked ? ` · ${esc(s.linked)}` : ''}</div>
       <div class="sermon-key">${esc(s.key || '')}</div>
+      ${pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => `<li>${esc(t.replace(/^(첫째|둘째|셋째),\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
-      <span class="btn small primary" style="align-self:flex-start">설교 원고 다시 읽기 →</span>
-    </a>`;
+    </div>`;
   }
   function viewSermon(r) {
     const s = (SM.sermons || []).find(x => x.date === r.params.get('d')) || sermonFor(todayStr());
