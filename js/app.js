@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -13,7 +13,7 @@
   function defaultState() {
     return {
       v: 1, profile: null, entries: {}, guestbook: [], draft: null, sample: false,
-      kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [],
+      kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [], reading: {},
       settings: { theme: 'auto', fs: 'm', pinHash: null, pinSalt: null }
     };
   }
@@ -259,7 +259,7 @@
     { id: 'home', label: '홈', ico: '🏠' },
     { id: 'qt', label: '카이로스', ico: '⏳' },
     { id: 'diary', label: '다이어리', ico: '📅' },
-    { id: 'share', label: '나눔', ico: '📝' },
+    { id: 'share', label: '나눔·통독', ico: '📝' },
     { id: 'church', label: '공동체', ico: '⛪' },
     { id: 'guest', label: '방명록', ico: '💌' },
     { id: 'settings', label: '설정', ico: '⚙️' }
@@ -286,12 +286,12 @@
 
     const views = {
       home: [viewHome, mountHome], qt: [viewQt, mountQt], diary: [viewDiary, mountDiary],
-      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [viewShare, mountShare], admin: [viewAdmin, mountAdmin], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
+      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [viewShare, mountShare], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
       help: [() => `<h2 class="sec-title">도움이 필요할 때</h2>${helpHtml()}`, null],
       privacy: [viewPrivacy, null]
     };
     const v = views[r.name] || views.home;
-    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name, v[0](r));
+    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name === 'sermon' ? 'home' : r.name, v[0](r));
     mountShell();
     if (v[1]) v[1]($('#main'), r);
   }
@@ -327,8 +327,9 @@
             <button class="btn small" data-share-hompy>💌 응원받기 링크 보내기</button>
             <a class="btn small ghost" href="#/help">🆘 도움이 필요할 때</a>
           </div>
+          ${active === 'home' ? miniCalHtml() : ''}
         </aside>
-        <main class="main" id="main">${S.sample ? `<div class="card pink small" style="margin-bottom:10px">지금은 <b>샘플 데이터</b>로 둘러보는 중이야. <button class="btn small" data-clear-sample>샘플 지우고 내 홈피 시작</button></div>` : ''}${inner}</main>
+        <main class="main" id="main">${S.sample ? `<div class="card pink small" style="margin-bottom:10px">지금은 <b>샘플 데이터</b>로 둘러보는 중이야. <button class="btn small" data-clear-sample>샘플 지우고 시작</button></div>` : ''}${inner}</main>
       </div>
     </div>
     <p class="footer-note">🔒 일기는 이 기기에만, 나눔에 올린 글만 청소년부 게시판에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>말씀: YouVersion '${D.PLAN_NAME}' 플랜 링크 · 폰트: 갈무리(OFL)</p>`;
@@ -360,6 +361,51 @@
     catch (e) { if (inputEl) { inputEl.select(); document.execCommand && document.execCommand('copy'); } toast('링크를 길게 눌러 복사해 줘.'); }
   }
 
+  /* ---------------- 이번 주 설교 (js/sermons.js) ---------------- */
+  const SM = window.MH_SERMONS || { sermons: [] };
+  function sermonFor(ds) {
+    const list = (SM.sermons || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const past = list.filter(s => s.date <= ds);
+    return past.length ? past[past.length - 1] : list[0];
+  }
+  function sermonCard(s) {
+    if (!s) return '';
+    return `<a class="card sermon-card" href="#/sermon?d=${s.date}">
+      <div class="row between"><span class="tiny"><b>🕯️ 이번 주 설교</b> · ${esc(s.week)} ${esc(s.candle)}</span><span class="tiny muted">${prettyDate(s.date)}</span></div>
+      <div class="sermon-title">${esc(s.title)}</div>
+      <div class="small">📖 ${esc(s.passage || '')}${s.linked ? ` · ${esc(s.linked)}` : ''}</div>
+      <div class="sermon-key">${esc(s.key || '')}</div>
+      ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
+      <span class="btn small primary" style="align-self:flex-start">설교 원고 다시 읽기 →</span>
+    </a>`;
+  }
+  function viewSermon(r) {
+    const s = (SM.sermons || []).find(x => x.date === r.params.get('d')) || sermonFor(todayStr());
+    if (!s) return '<p>설교가 아직 없어요.</p>';
+    const body = (s.body || []).map(([k, t]) => k === 'h' ? `<h3 class="sermon-h">${esc(t)}</h3>` : k === 'q' ? `<blockquote class="sermon-q">${esc(t)}</blockquote>` : `<p class="sermon-p">${esc(t)}</p>`).join('');
+    const sl = s.slides;
+    return `<div class="stack">
+      <a class="small" href="#/home">← 홈으로</a>
+      <div class="tiny muted">${esc(SM.series || '')}</div>
+      <h2 class="sec-title">🕯️ ${esc(s.week)} · ${esc(s.candle)} <small>${prettyDate(s.date)}</small></h2>
+      <div class="card yellow stack">
+        <div class="sermon-title">${esc(s.title)}</div>
+        <div class="small">📖 본문 ${esc(s.passage || '')}${s.linked ? `<br>🔗 연결 본문 ${esc(s.linked)}` : ''}</div>
+        <div class="sermon-key">${esc(s.key || '')}</div>
+        <span class="tiny muted">${esc(SM.preacher || '')} · 주중에 주일 말씀을 다시 떠올려 봐</span>
+      </div>
+      ${sl ? `<div class="card sky stack small"><b>🖼️ ${esc(sl.title)}</b><span>함께 읽은 본문: ${sl.passages.map(esc).join(', ')}</span><ol style="margin:0;padding-left:18px">${sl.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>${sl.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
+      <h3 class="sermon-h">📝 설교 원고</h3>
+      <div class="sermon-body">${body}</div>
+      ${(s.words || []).length ? `<details class="card paper small"><summary><b>원어 포인트</b></summary><ul style="margin:6px 0 0;padding-left:18px">${s.words.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
+      ${(s.questions || []).length ? `<div class="card mint stack"><b>💬 나눔 질문</b><ol style="margin:0;padding-left:18px">${s.questions.map(q => `<li class="small">${esc(q)}</li>`).join('')}</ol>
+        <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 나눔에 내 생각 올리기</a></div>` : ''}
+      ${s.card ? `<div class="card yellow small">✅ <b>이번 주 실천 카드</b><br>${esc(s.card)}</div>` : ''}
+      <h3 class="sermon-h">시리즈 설교</h3>
+      <div class="chips">${(SM.sermons || []).map(x => `<a class="chip" href="#/sermon?d=${x.date}" aria-pressed="${x.date === s.date}">${esc(x.week.replace('대림절 ', ''))} · ${esc(x.title)}</a>`).join('')}</div>
+    </div>`;
+  }
+
   /* ---------------- 청소년부 묵상 나눔 (서버 게시판) ---------------- */
   // 올린 글만 서버에 저장된다. 개인 일기는 계속 이 기기에만 있다.
   const SHARE_MAX = 800;
@@ -383,9 +429,10 @@
     const fig = p.mbti && D.MBTI_FIGURES[p.mbti];
     return `<article class="post ${p.vis === 'secret' ? 'secret' : ''}">
       <div class="post-head"><span class="post-av" aria-hidden="true">${avatarHtml(p.avatar, 36)}</span>
-        <div><b>${esc(p.nick)}</b>${fig ? ` <span class="tiny muted">${esc(fig.name)} 타입</span>` : ''}<div class="tiny muted">${timeAgo(Number(p.at) || 0)}${p.ref ? ' · 📖 ' + esc(p.ref) : ''}</div></div>
+        <div><b>${esc(p.nick)}</b>${fig ? ` <span class="tiny muted">${esc(fig.name)} 타입</span>` : ''}<div class="tiny muted">${timeAgo(Number(p.at) || 0)}${p.ref && p.kind !== 'read' ? ' · 📖 ' + esc(p.ref) : ''}</div></div>
         ${p.vis === 'secret' ? '<span class="pill secret-pill">🔒 비밀글</span>' : ''}${opts.mine ? '<span class="pill">내 글</span>' : ''}</div>
-      <div class="post-text">${esc(p.text)}</div>
+      ${p.kind === 'read' && p.read ? `<div class="read-badge">📚 <a href="${bibleUrl(p.read.b, p.read.from)}" target="_blank" rel="noopener">${esc(readLabel(p.read))}</a> 통독 완료!</div>` : ''}
+      ${p.text ? `<div class="post-text">${esc(p.text)}</div>` : ''}
       ${opts.del ? `<div class="row end"><button class="btn small danger" data-del="${esc(p.id)}">삭제</button></div>` : ''}
     </article>`;
   }
@@ -399,17 +446,48 @@
     if (e.prayer) parts.push('🙏 ' + e.prayer);
     return clip(parts.join('\n'), SHARE_MAX);
   }
+  const BOOK = {}; D.BIBLE_BOOKS.forEach(([c, n, k]) => { BOOK[c] = { n, k }; });
+  let shareKind = 'qt', shareFilter = 'all';
+  function readLabel(rd) { const b = BOOK[rd.b]; return `${b ? b.n : rd.n} ${rd.from}${rd.to > rd.from ? '–' + rd.to : ''}장`; }
+  function readTotal() { return Object.values(S.reading || {}).reduce((a, v) => a + v.length, 0); }
+  function markRead(code, from, to) {
+    S.reading = S.reading || {};
+    const set = new Set(S.reading[code] || []);
+    for (let c = from; c <= to; c++) set.add(c);
+    S.reading[code] = [...set].sort((a, b) => a - b);
+  }
+  function nextRead() { // 이어 읽을 곳: 마지막으로 읽은 책의 다음 장
+    const last = (S.myPosts || []).find(p => p.kind === 'read' && p.read && BOOK[p.read.b]);
+    if (!last) return { b: 'mat', ch: 1 };
+    const k = BOOK[last.read.b].k;
+    if (last.read.to < k) return { b: last.read.b, ch: last.read.to + 1 };
+    const i = D.BIBLE_BOOKS.findIndex(x => x[0] === last.read.b);
+    return { b: D.BIBLE_BOOKS[(i + 1) % 66][0], ch: 1 };
+  }
   function viewShare(r) {
     const from = r.params.get('from');
     const e = S.entries[from] || S.entries[todayStr()];
     const plan = planFor(todayStr());
     return `<div class="stack">
-      <h2 class="sec-title">📝 청소년부 묵상 나눔</h2>
-      <div class="card paper small">오늘 말씀 <b>${esc(plan.ref)}</b> · ${esc(plan.title)}<br>묵상을 올리고 친구들의 나눔을 읽어 봐. <b>공개글</b>은 청소년부 친구들 모두에게, <b>비밀글</b>은 선생님(관리자)에게만 보여.</div>
+      <h2 class="sec-title">📝 청소년부 나눔 게시판</h2>
+      <div class="chips kind-pick" role="tablist">
+        <button type="button" class="chip" data-kind="qt" aria-pressed="${shareKind === 'qt'}">✍️ 묵상 나눔</button>
+        <button type="button" class="chip" data-kind="read" aria-pressed="${shareKind === 'read'}">📚 성경통독 인증</button>
+      </div>
+      ${shareKind === 'qt'
+        ? `<div class="card paper small">오늘 말씀 <b>${esc(plan.ref)}</b> · ${esc(plan.title)}<br>묵상을 올리고 친구들의 나눔을 읽어 봐. <b>공개글</b>은 청소년부 친구들 모두에게, <b>비밀글</b>은 선생님(관리자)에게만 보여.</div>`
+        : (() => { const nx = nextRead(); const tot = readTotal(); return `<div class="card mint small stack"><span>📚 <b>성경통독</b> · 오늘 읽은 범위를 올리고 친구들과 서로 응원해. 본문은 대한성서공회 온라인 성경 링크로 읽어.</span>
+          <span>내 통독 진도 <b>${tot}</b> / 1189장 (${(tot / 11.89).toFixed(1)}%)</span><div class="read-bar"><span style="width:${Math.min(100, tot / 11.89)}%"></span></div>
+          <a class="btn small" href="${bibleUrl(nx.b, nx.ch)}" target="_blank" rel="noopener" style="align-self:flex-start">📖 이어 읽기: ${esc(BOOK[nx.b].n)} ${nx.ch}장 ↗</a></div>`; })()}
       <div class="card">
-        <label class="field">오늘의 묵상 나눔 <span class="tiny muted" id="sh-count">0/${SHARE_MAX}</span>
-          <textarea class="input" id="sh-text" rows="6" maxlength="${SHARE_MAX}" placeholder="오늘 말씀에서 받은 마음, 다짐, 기도 제목을 나눠 줘.">${esc(from && e ? entryToText(e) : '')}</textarea></label>
-        ${e ? `<button type="button" class="btn ghost small" id="sh-import">📖 ${e.date === todayStr() ? '오늘' : prettyDate(e.date)} 묵상 일기에서 가져오기</button>` : ''}
+        ${shareKind === 'read' ? (() => { const nx = nextRead(); return `<div class="read-pick">
+          <label class="field">읽은 책<select class="input" id="rd-book">${D.BIBLE_BOOKS.map(([c, n]) => `<option value="${c}" ${c === nx.b ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+          <label class="field">시작 장<input class="input" type="number" inputmode="numeric" id="rd-from" min="1" value="${nx.ch}"></label>
+          <label class="field">끝 장<input class="input" type="number" inputmode="numeric" id="rd-to" min="1" value="${nx.ch}"></label>
+        </div>`; })() : ''}
+        <label class="field">${shareKind === 'read' ? '한 줄 느낀 점 (선택)' : '오늘의 묵상 나눔'} <span class="tiny muted" id="sh-count">0/${SHARE_MAX}</span>
+          <textarea class="input" id="sh-text" rows="${shareKind === 'read' ? 3 : 6}" maxlength="${SHARE_MAX}" placeholder="${shareKind === 'read' ? '읽으면서 마음에 남은 장면이나 구절을 적어 줘.' : '오늘 말씀에서 받은 마음, 다짐, 기도 제목을 나눠 줘.'}">${esc(shareKind === 'qt' && from && e ? entryToText(e) : '')}</textarea></label>
+        ${shareKind === 'qt' && e ? `<button type="button" class="btn ghost small" id="sh-import">📖 ${e.date === todayStr() ? '오늘' : prettyDate(e.date)} 묵상 일기에서 가져오기</button>` : ''}
         <div class="field small" style="margin-top:8px">누구에게 보여 줄까?</div>
         <div class="vis-pick" role="radiogroup" aria-label="공개 범위">
           <button type="button" class="chip" role="radio" data-vis="public" aria-checked="true" aria-pressed="true">🌏 공개글<br><span class="tiny">청소년부 친구들과 나눔</span></button>
@@ -419,6 +497,8 @@
         <button class="btn primary block" id="sh-post">올리기</button>
       </div>
       <h2 class="sec-title">친구들의 나눔</h2>
+      <div class="chips"><button type="button" class="chip" data-sf="all" aria-pressed="${shareFilter === 'all'}">전체</button><button type="button" class="chip" data-sf="qt" aria-pressed="${shareFilter === 'qt'}">✍️ 묵상</button><button type="button" class="chip" data-sf="read" aria-pressed="${shareFilter === 'read'}">📚 통독</button></div>
+      <div id="sh-read-sum" class="tiny muted"></div>
       <div id="sh-mine"></div>
       <div id="sh-list" class="stack"><p class="small muted center">불러오는 중…</p></div>
     </div>`;
@@ -430,6 +510,13 @@
     const from = r.params.get('from');
     const e = S.entries[from] || S.entries[todayStr()];
     const imp = $('#sh-import', main); if (imp) imp.onclick = () => { ta.value = entryToText(e); cnt(); };
+    $$('[data-kind]', main).forEach(b => b.onclick = () => { shareKind = b.dataset.kind; render(); });
+    $$('[data-sf]', main).forEach(b => b.onclick = () => { shareFilter = b.dataset.sf; render(); });
+    const bookSel = $('#rd-book', main);
+    if (bookSel) {
+      const fix = () => { const k = BOOK[bookSel.value].k; ['#rd-from', '#rd-to'].forEach(id => { const el = $(id, main); el.max = k; if (Number(el.value) > k) el.value = k; }); };
+      bookSel.onchange = () => { $('#rd-from', main).value = 1; $('#rd-to', main).value = 1; fix(); }; fix();
+    }
     let vis = 'public';
     $$('[data-vis]', main).forEach(b => b.onclick = () => {
       vis = b.dataset.vis;
@@ -446,8 +533,13 @@
       const res = await api('GET', '/api/posts');
       const box = $('#sh-list', main); if (!box) return;
       if (!res.ok) { box.innerHTML = `<p class="small muted center">${esc(res.data.message || '게시판을 불러오지 못했어.')}</p>`; return; }
-      const posts = res.data.posts || [];
-      box.innerHTML = posts.length ? posts.map(p => postHtml(p, { mine: myIds.has(p.id) })).join('') : '<p class="small muted center">아직 올라온 나눔이 없어. 첫 번째로 나눠 볼래? 🌱</p>';
+      const all = res.data.posts || [];
+      const posts = all.filter(p => shareFilter === 'all' || (shareFilter === 'read' ? p.kind === 'read' : p.kind !== 'read'));
+      const wk = addDays(todayStr(), -6);
+      const readers = all.filter(p => p.kind === 'read' && p.read && new Date(Number(p.at)).toISOString().slice(0, 10) >= wk);
+      const chs = readers.reduce((a, p) => a + (p.read.to - p.read.from + 1), 0);
+      const sum = $('#sh-read-sum', main); if (sum) sum.textContent = chs ? `📚 이번 주 청소년부가 함께 읽은 성경: ${chs}장 (인증 ${readers.length}번)` : '';
+      box.innerHTML = posts.length ? posts.map(p => postHtml(p, { mine: myIds.has(p.id) })).join('') : '<p class="small muted center">아직 올라온 글이 없어. 첫 번째로 올려 볼래? 🌱</p>';
     };
     load();
     const askCode = () => new Promise(resolve => {
@@ -466,12 +558,20 @@
     });
     $('#sh-post', main).onclick = async () => {
       const text = ta.value.trim();
-      if (!text) { toast('나눌 내용을 적어 줘'); ta.focus(); return; }
+      let read = null;
+      if (shareKind === 'read') {
+        const bc = $('#rd-book', main).value; const k = BOOK[bc].k;
+        const f = Math.max(1, Math.min(k, parseInt($('#rd-from', main).value, 10) || 1));
+        const t = Math.max(f, Math.min(k, parseInt($('#rd-to', main).value, 10) || f));
+        read = { b: bc, n: BOOK[bc].n, from: f, to: t };
+      } else if (!text) { toast('나눌 내용을 적어 줘'); ta.focus(); return; }
       if (S.sample) { toast('샘플 둘러보기 중에는 올릴 수 없어. 샘플을 지우고 시작해 줘.'); return; }
       if (!(S.joined && S.joined.code) && !(await askCode())) return;
       const btn = $('#sh-post', main); btn.disabled = true; btn.textContent = '올리는 중…';
       const p = S.profile;
-      const res = await api('POST', '/api/posts', { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, ref: planFor(todayStr()).ref, text, vis });
+      const res = await api('POST', '/api/posts', read
+        ? { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, kind: 'read', read, ref: readLabel(read), text, vis }
+        : { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, ref: planFor(todayStr()).ref, text, vis });
       btn.disabled = false; btn.textContent = '올리기';
       if (!res.ok) {
         if (res.data.error === 'code') { S.joined.code = null; save(); }
@@ -479,6 +579,7 @@
       }
       S.myPosts.unshift(res.data.post); S.myPosts = S.myPosts.slice(0, 100); myIds.add(res.data.post.id); save();
       ta.value = ''; cnt();
+      if (read) { markRead(read.b, read.from, read.to); save(); toast(`📚 ${readLabel(read)} 통독 인증 완료!`); render(); return; }
       toast(vis === 'secret' ? '🔒 선생님께만 보냈어' : '🌏 친구들과 나눴어!');
       mySecrets(); load();
       if (findCrisis([text])) setTimeout(() => modal('잠깐, 네 마음이 걱정돼', `<p class="small" style="margin:0">글에서 많이 힘든 마음이 느껴졌어. 그 마음을 꺼내 줘서 고마워.</p>${helpHtml()}`), 300);
@@ -746,6 +847,8 @@
     const mood = te ? moodOf(te.mood) : null;
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
+      ${sermonCard(sermonFor(today))}
+      <div class="m-only card">${miniCalHtml()}</div>
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>
       <div class="miniroom">${miniroomSvg(S.profile.avatar, mood ? mood.emoji : '', st.total)}
         <div class="mr-cap"><span>묵상할수록 화분이 자라요 🌱</span><span>총 ${st.total}회</span></div></div>
@@ -767,6 +870,7 @@
     </div>`;
   }
   function mountHome(main) {
+    mountMiniCal();
     $$('[data-share-hompy]', main).forEach(b => b.onclick = shareHompy);
     $$('[data-ev]', main).forEach(b => b.onclick = () => { const [d, t] = b.dataset.ev.split('|'); eventModal((C.events || []).filter(ev => ev.date === d && ev.title === t), '일정'); });
   }
@@ -1459,6 +1563,42 @@
       ${ev.desc ? `<span class="small">${esc(ev.desc)}</span>` : ''}
       <span class="tiny muted">${lb}</span></div>`; }).join('') || '<p class="small">일정이 없어요.</p>');
   }
+  function calCells(ym, today, attr) {
+    const [y, m] = ym.split('-').map(Number);
+    const first = new Date(y, m - 1, 1); const daysIn = new Date(y, m, 0).getDate();
+    let cells = DOW.map(d => `<div class="dow">${d}</div>`).join('');
+    for (let i = 0; i < first.getDay(); i++) cells += '<div class="day empty"></div>';
+    for (let d = 1; d <= daysIn; d++) {
+      const ds = `${y}-${pad(m)}-${pad(d)}`; const evs = eventsOn(ds);
+      const cls = ['day', evs.length ? 'has-ev' : '', ds === today ? 'today' : '', new Date(y, m - 1, d).getDay() === 0 ? 'sun' : ''].join(' ');
+      const inner = `<span>${d}</span><span class="ev-dots">${evs.map(ev => catOf(ev.cat)[0]).join('')}</span>`;
+      cells += evs.length ? `<button class="${cls}" ${attr}="${ds}" aria-label="${m}월 ${d}일 일정 ${evs.length}개">${inner}</button>` : `<div class="${cls}">${inner}</div>`;
+    }
+    return { y, m, cells };
+  }
+  let calMonth3 = null;
+  function miniCalHtml() {
+    const today = todayStr();
+    if (!calMonth3) calMonth3 = today.slice(0, 7);
+    const { y, m, cells } = calCells(calMonth3, today, 'data-mcday');
+    const up = upcoming(3);
+    return `<div class="mini-cal" aria-label="청소년부 활동 캘린더">
+      <div class="mc-title">📆 청소년부 활동 캘린더</div>
+      <div class="cal-head"><button class="btn small" data-mon3="-1" aria-label="이전 달">◀</button><b>${y}년 ${m}월</b><button class="btn small" data-mon3="1" aria-label="다음 달">▶</button></div>
+      <div class="cal ev-cal mini">${cells}</div>
+      ${C.weekly ? `<div class="tiny muted mc-weekly">🙏 ${esc(C.weekly)}</div>` : ''}
+      <div class="mc-up">${up.map(ev => `<button class="mc-item" data-mcev="${esc(ev.date + '|' + ev.title)}"><span class="tiny muted">${esc(ev.date.slice(5).replace('-', '/'))}${ev.end ? '~' + esc(ev.end.slice(5).replace('-', '/')) : ''}</span> ${catOf(ev.cat)[0]} ${esc(ev.title)}</button>`).join('')}</div>
+      <a class="tiny" href="#/church">전체 일정·공지 보기 →</a>
+    </div>`;
+  }
+  function mountMiniCal() {
+    $$('[data-mon3]').forEach(b => b.onclick = () => {
+      const [y, m] = calMonth3.split('-').map(Number); const d = new Date(y, m - 1 + Number(b.dataset.mon3), 1);
+      calMonth3 = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; render();
+    });
+    $$('[data-mcday]').forEach(b => b.onclick = () => eventModal(eventsOn(b.dataset.mcday), prettyDate(b.dataset.mcday)));
+    $$('[data-mcev]').forEach(b => b.onclick = () => { const [d, t] = b.dataset.mcev.split('|'); eventModal((C.events || []).filter(ev => ev.date === d && ev.title === t), '일정'); });
+  }
   function viewChurch() {
     const P = C.praise || [];
     if (praiseWeek === null) praiseWeek = currentPraiseIndex();
@@ -1466,16 +1606,7 @@
     const song = w && w.songs[praiseSong];
     const today = todayStr();
     if (!calMonth2) calMonth2 = today.slice(0, 7);
-    const [y, m] = calMonth2.split('-').map(Number);
-    const first = new Date(y, m - 1, 1); const daysIn = new Date(y, m, 0).getDate();
-    let cells = DOW.map(d => `<div class="dow">${d}</div>`).join('');
-    for (let i = 0; i < first.getDay(); i++) cells += '<div class="day empty"></div>';
-    for (let d = 1; d <= daysIn; d++) {
-      const ds = `${y}-${pad(m)}-${pad(d)}`; const evs = eventsOn(ds);
-      const cls = ['day', evs.length ? 'has-ev' : '', ds === today ? 'today' : ''].join(' ');
-      const inner = `<span>${d}</span><span class="ev-dots">${evs.map(ev => catOf(ev.cat)[0]).join('')}</span>`;
-      cells += evs.length ? `<button class="${cls}" data-evday="${ds}" aria-label="${m}월 ${d}일 일정 ${evs.length}개">${inner}</button>` : `<div class="${cls}">${inner}</div>`;
-    }
+    const { y, m, cells } = calCells(calMonth2, today, 'data-evday');
     const monthEvents = (C.events || []).filter(ev => ev.date.startsWith(calMonth2) || (ev.end || '').startsWith(calMonth2)).sort((a, b) => a.date.localeCompare(b.date));
     const wp = planFor(today);
     return `<div class="stack">
@@ -1498,7 +1629,9 @@
         <div class="cal ev-cal">${cells}</div>
         <div class="tiny muted" style="margin-top:6px">🙏 예배 · ⛺ 수련회 · 🎉 행사 · 🤝 섬김 · 📢 공지 · 날짜를 누르면 자세히 볼 수 있어</div>
       </div>
+      ${C.weekly ? `<div class="card sky small">🙏 ${esc(C.weekly)}</div>` : ''}
       ${monthEvents.length ? monthEvents.map(eventItem).join('') : '<div class="card paper small center">이 달에는 등록된 일정이 없어.</div>'}
+      ${(C.notices || []).length ? `<div class="card yellow small"><b>📢 청소년부 공지</b><ul style="margin:4px 0 0;padding-left:18px">${C.notices.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
     </div>`;
   }
   function mountChurch(main) {
@@ -1703,7 +1836,7 @@
     const f = S.profile.mbti && D.MBTI_FIGURES[S.profile.mbti];
     S.profile.avatar = f ? f.avatar : D.AVATARS[0]; save();
   }
-  window.addEventListener('hashchange', () => { praisePlaying = false; if (route().name === 'qt' && qt && qt.step === 'done') { qt = null; } render(); });
+  window.addEventListener('hashchange', () => { praisePlaying = false; const mr = document.getElementById('modal-root'); if (mr) mr.innerHTML = ''; if (route().name === 'qt' && qt && qt.step === 'done') { qt = null; } render(); });
   applySettings();
   render();
   if (!storageOk) toast('저장 공간을 쓸 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.');

@@ -438,3 +438,33 @@ textarea.lined {
 .avatar-box .px-char { width: 78%; height: 78%; }
 .gb-who .px-char { margin-top: -3px; }
 @media (max-width: 420px) { .topbar .hompy-title { white-space: normal; font-size: .9rem; text-align: right; line-height: 1.2; } }
+
+/* 이번 주 설교 */
+.sermon-card { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; background: linear-gradient(135deg, #fff4d6, #fde3e3); border: 2px solid #e8b25a; }
+.sermon-title { font-weight: 700; font-size: 1.15rem; }
+.sermon-key { font-size: .92rem; border-left: 4px solid var(--accent); padding: 4px 8px; background: rgba(255,255,255,.6); border-radius: 0 6px 6px 0; }
+.sermon-h { margin: 10px 0 2px; font-size: 1rem; color: var(--link); }
+.sermon-p { margin: 0 0 8px; line-height: 1.75; font-size: .95rem; }
+.sermon-q { margin: 0 0 8px; padding: 6px 10px; border-left: 4px solid #e8b25a; background: var(--paper2); font-size: .92rem; border-radius: 0 6px 6px 0; }
+
+/* 홈 프로필 옆 청소년부 활동 캘린더 */
+.mini-cal { grid-column: 1 / -1; border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 4px; display: grid; gap: 6px; text-align: left; }
+.mini-cal .mc-title { font-weight: 700; font-size: .9rem; color: var(--link); }
+.mini-cal .cal-head { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
+.mini-cal .cal-head .btn { min-height: 28px; padding: 0 8px; }
+.cal.mini { gap: 2px; }
+.cal.mini .day { aspect-ratio: auto; min-height: 30px; font-size: .62rem; padding: 1px; border-radius: 4px; }
+.cal.mini .day .ev-dots { font-size: .62rem; }
+.cal.mini .dow { font-size: .6rem; }
+.cal .day.sun > span:first-child { color: var(--danger); }
+.mini-cal .mc-up { display: grid; gap: 4px; }
+.mc-item { text-align: left; border: 1px solid var(--line); background: var(--paper2); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: .75rem; color: inherit; cursor: pointer; line-height: 1.35; }
+.mc-weekly { line-height: 1.4; }
+
+/* 성경통독 */
+.read-pick { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; }
+.read-bar { height: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); overflow: hidden; }
+.read-bar span { display: block; height: 100%; background: #48b06f; }
+.read-badge { margin-top: 6px; font-weight: 700; background: var(--mint); border-radius: 6px; padding: 4px 8px; display: inline-block; }
+@media (max-width: 759px) { .profile .mini-cal { display: none; } .m-only .mini-cal { border-top: none; margin: 0; padding: 0; } }
+@media (min-width: 760px) { .m-only { display: none !important; } }
