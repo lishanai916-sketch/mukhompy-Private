@@ -481,9 +481,9 @@ textarea.lined {
 :root[data-lit="black"] { --bg: #1b1b1b; --bg2: #333; --dot: rgba(255,255,255,.15); --frame: #3a3a3a; --frame-dark: #111; --tab: #2a2a2a; --tab-ink: #eee; --title: #444; --count: #ccc; }
 /* 성탄: 바깥은 빨강·초록, 페이지 안은 흰색·금색 */
 :root[data-lit="christmas"] { --bg: #1d5a42; --bg2: #2c7656; --dot: rgba(255,255,255,.7); --frame: #b8322e; --frame-dark: #7c1d1a; --tab: #23744f; --tab-ink: #fff; --title: #b8322e; --count: #c8102e; }
-:root[data-lit="christmas"]:not([data-theme="dark"]) { --paper: #ffffff; --paper2: #fffaf0; --line: #e9d9a6; --accent: #c9971f; --accent-ink: #fff; --yellow: #fff4cf; --sky: #fffaf0; --link: #9c7a1c; --acorn: #b8860b; }
+:root[data-lit="christmas"]:not([data-theme="dark"]) { --paper: #ffffff; --paper2: #fffaf0; --line: #e9d9a6; --accent: #c9971f; --accent-ink: #fff; --yellow: #fff4cf; --sky: #fffaf0; --link: #9c7a1c; --acorn: #b8860b;  }
 @media (prefers-color-scheme: dark) {
-  :root[data-lit="christmas"]:not([data-theme="light"]) { --paper: #1a2230; --paper2: #202a3b; --line: #5a4a22; --accent: #e2b33c; --accent-ink: #1a1208; --link: #f0cf6b; }
+  :root[data-lit="christmas"]:not([data-theme="light"]) { --paper: #1a2230; --paper2: #202a3b; --line: #5a4a22; --accent: #e2b33c; --accent-ink: #1a1208; --link: #f0cf6b;  --yellow: #3f3a1f; --sky: #1d3049; --mint: #1f3d31; --pink: #43263a; }
 }
 :root[data-lit="christmas"] .main, :root[data-lit="christmas"] .profile { border-color: #d4af37; }
 :root[data-lit] .hompy::before { border-color: rgba(255,214,102,.75); }
@@ -577,3 +577,11 @@ html.focus-lock, html.focus-lock body { overflow: hidden; }
 .msg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .msg-list a { display: block; padding: 8px 6px; border-bottom: 1px dashed var(--line, #ddd); color: inherit; text-decoration: none; }
 .msg-list li:last-child a { border-bottom: 0; }
+
+/* 밝은 카드는 다크 모드에서도 진한 글씨로 */
+.sermon-card { color: #2b2118; }
+.sermon-card .muted, .sermon-card .tiny.muted { color: #6b5a48 !important; }
+.sermon-card .sermon-title { color: #8a1c17; }
+.sermon-card a:not(.btn) { color: #8a5a00; }
+.sermon-card .btn { color: #2b2118; background: #fff; }
+.bgm-pill { color: #2b2118 !important; }

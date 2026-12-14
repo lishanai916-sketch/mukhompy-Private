@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.2';
+  const VERSION = '1.7.3';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -444,6 +444,33 @@
     const past = list.filter(s => s.date <= ds);
     return past.length ? past[past.length - 1] : list[0];
   }
+  /* ---------- 관리자가 고친 설교 (서버 api/sermon) — 없으면 js/sermons.js 기본 원고 ---------- */
+  const SM_BASE = (SM.sermons || []).map(x => JSON.parse(JSON.stringify(x)));
+  let smOv = {}; try { smOv = JSON.parse(localStorage.getItem('mh-sermon-ov') || '{}') || {}; } catch (e) { smOv = {}; }
+  function applySermonOverrides() {
+    const list = SM_BASE.map(x => JSON.parse(JSON.stringify(x)));
+    Object.values(smOv || {}).forEach(o => {
+      if (!o || !/^\d{4}-\d{2}-\d{2}$/.test(o.date || '')) return;
+      let x = list.find(y => y.date === o.date);
+      if (!x) { x = { date: o.date }; list.push(x); }
+      ['week', 'candle', 'title', 'passage', 'linked', 'key', 'card'].forEach(k => { x[k] = o[k] || ''; });
+      x.points = o.points || []; x.questions = o.questions || []; x.body = o.body || [];
+      x.preached = Object.assign({ title: '', passages: [], recap: '', points: [], close: [] }, x.preached || {}, { joy: o.joy || '', study: (o.study || []).length ? o.study : null });
+      x.edited = true;
+    });
+    list.sort((a, b) => a.date.localeCompare(b.date));
+    SM.sermons = list;
+  }
+  applySermonOverrides();
+  async function loadSermonOverrides() {
+    const res = await api('GET', '/api/sermon');
+    if (!res.ok || !res.data || typeof res.data.sermons !== 'object') return;
+    const txt = JSON.stringify(res.data.sermons);
+    if (txt === JSON.stringify(smOv)) return;
+    smOv = res.data.sermons; try { localStorage.setItem('mh-sermon-ov', txt); } catch (e) { /* 저장 공간 부족 */ }
+    applySermonOverrides();
+    if (unlocked && ['home', 'message', 'sermon'].includes(route().name)) render();
+  }
   function sermonCard(s, full) {
     if (!s) return '';
     const pts = s.points || (s.body || []).filter(([k, t]) => k === 'h' && /^(첫째|둘째|셋째)/.test(t)).map(([, t]) => t);
@@ -474,7 +501,7 @@
         <div class="sermon-key">${esc(s.key || '')}</div>
         <span class="tiny muted">${esc(SM.preacher || '')} · 주중에 주일 말씀을 다시 떠올려 봐</span>
       </div>
-      ${pr ? `<div class="card sky stack small"><b>⛪ ${esc(pr.title)}</b><span>함께 읽은 본문: ${pr.passages.map(esc).join(', ')}</span><span>${esc(pr.recap)}</span><ol style="margin:0;padding-left:18px;display:grid;gap:4px">${pr.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>💡 ${esc(pr.joy)}</span>${pr.study ? `<details class="word-study"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${pr.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}<span>${pr.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
+      ${pr && pr.title ? `<div class="card sky stack small"><b>⛪ ${esc(pr.title)}</b><span>함께 읽은 본문: ${pr.passages.map(esc).join(', ')}</span><span>${esc(pr.recap)}</span><ol style="margin:0;padding-left:18px;display:grid;gap:4px">${pr.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>💡 ${esc(pr.joy)}</span>${pr.study ? `<details class="word-study"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${pr.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}<span>${pr.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
       ${sl ? `<div class="card sky stack small"><b>🖼️ ${esc(sl.title)}</b><span>함께 읽은 본문: ${sl.passages.map(esc).join(', ')}</span><ol style="margin:0;padding-left:18px">${sl.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>${sl.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
       <h3 class="sermon-h">📝 설교 원고</h3>
       <div class="sermon-body">${body}</div>
@@ -670,12 +697,65 @@
   // 관리자: 공개글 + 비밀글 보기, 글 삭제. 관리자 키는 이 탭(sessionStorage)에만 잠깐 기억.
   function viewAdmin() {
     return `<div class="stack">
-      <h2 class="sec-title">🔑 관리자 · 나눔 글 관리</h2>
-      <p class="small muted" style="margin:0">비밀글은 이 화면에서만 볼 수 있어요. 관리자 키는 이 브라우저 탭을 닫으면 잊혀요.</p>
+      <h2 class="sec-title">🔑 관리자 · 설교·나눔 글 관리</h2>
+      <p class="small muted" style="margin:0">주일 설교 고치기와 비밀글 보기는 이 화면에서만 할 수 있어요. 관리자 키는 이 브라우저 탭을 닫으면 잊혀요.</p>
       <div class="link-box"><input class="input" type="password" id="ad-key" autocomplete="off" placeholder="관리자 키"><button class="btn primary small" id="ad-go">보기</button></div>
       <div class="chips" id="ad-filter" hidden><button type="button" class="chip" data-f="all" aria-pressed="true">전체</button><button type="button" class="chip" data-f="secret" aria-pressed="false">🔒 비밀글만</button><button type="button" class="chip" data-f="public" aria-pressed="false">🌏 공개글만</button></div>
+      <div id="ad-sermon" class="stack"></div>
       <div id="ad-list" class="stack"></div>
     </div>`;
+  }
+  // 관리자: 주일 설교 고치기 (Message·홈 설교 카드에 바로 반영)
+  function sermonBodyText(body) { return (body || []).map(([k, t]) => (k === 'h' ? '## ' : k === 'q' ? '> ' : '') + t).join('\n\n'); }
+  function sermonBodyParse(txt) {
+    return String(txt || '').replace(/\r/g, '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)
+      .map(x => /^##\s*/.test(x) ? ['h', x.replace(/^##\s*/, '')] : /^>\s*/.test(x) ? ['q', x.replace(/^>\s*/, '')] : ['p', x]);
+  }
+  function drawSermonEditor(box, key) {
+    const fill = s => {
+      const list = (SM.sermons || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+      const pr = s.preached || {};
+      const f = (id, label, v, rows, hint) => `<label class="field">${label}${hint ? ` <span class="tiny muted">${hint}</span>` : ''}${rows ? `<textarea class="input" id="${id}" rows="${rows}">${esc(v || '')}</textarea>` : `<input class="input" type="text" id="${id}" value="${esc(v || '')}">`}</label>`;
+      box.innerHTML = `<h2 class="sec-title">📜 설교 고치기 <small>저장하면 Message와 홈 설교 카드에 바로 보여요</small></h2>
+        <div class="card stack">
+          <label class="field">고칠 설교<select class="input" id="se-pick">${list.map(x => `<option value="${x.date}" ${x.date === s.date ? 'selected' : ''}>${x.date} · ${esc(x.title)}${smOv[x.date] ? ' (고침)' : ''}</option>`).join('')}<option value="new" ${s.date ? '' : 'selected'}>+ 새 설교 추가</option></select></label>
+          <label class="field">설교한 날짜<input class="input" type="date" id="se-date" value="${esc(s.date || '')}"></label>
+          ${f('se-week', '주차', s.week)}${f('se-candle', '촛불·부제', s.candle)}${f('se-title', '제목', s.title)}
+          ${f('se-passage', '본문', s.passage)}${f('se-linked', '연결 본문', s.linked)}
+          ${f('se-key', '중심 문장', s.key, 3)}
+          ${f('se-points', '설교 핵심', (s.points || []).join('\n'), 5, '한 줄에 하나씩 · “제목 — 설명”')}
+          ${f('se-joy', '한 줄 요약', pr.joy, 3)}
+          ${f('se-study', '한 걸음 더', (pr.study || []).join('\n'), 4, '한 줄에 하나씩 (비우면 안 보여요)')}
+          ${f('se-card', '이번 주 실천', s.card, 2)}
+          ${f('se-questions', '나눔 질문', (s.questions || []).join('\n'), 3, '한 줄에 하나씩')}
+          ${f('se-body', '설교 원문', sermonBodyText(s.body), 16, '빈 줄로 문단 나누기 · ## 로 시작하면 소제목 · > 로 시작하면 성경 인용')}
+          <div class="row"><button class="btn primary" id="se-save">💾 저장</button>${smOv[s.date] ? '<button class="btn danger small" id="se-reset">처음 원고로 되돌리기</button>' : ''}<a class="btn small ghost" href="#/sermon?d=${esc(s.date || '')}">미리 보기</a></div>
+          <p class="tiny muted" style="margin:0">고친 설교는 청소년부 서버에 저장돼요. 학생 이름이나 개인 연락처는 넣지 말아 주세요.</p>
+        </div>`;
+      $('#se-pick', box).onchange = e => { const v = e.target.value; fill(v === 'new' ? { date: '' } : (SM.sermons.find(x => x.date === v) || { date: '' })); };
+      const val = id => $(id, box).value;
+      const arr = id => val(id).split('\n').map(x => x.trim()).filter(Boolean);
+      $('#se-save', box).onclick = async () => {
+        const sermon = { date: val('#se-date'), week: val('#se-week'), candle: val('#se-candle'), title: val('#se-title'), passage: val('#se-passage'), linked: val('#se-linked'),
+          key: val('#se-key'), points: arr('#se-points'), joy: val('#se-joy'), study: arr('#se-study'), card: val('#se-card'), questions: arr('#se-questions'), body: sermonBodyParse(val('#se-body')) };
+        if (!sermon.date || !sermon.title.trim()) { toast('날짜와 제목은 꼭 넣어 주세요'); return; }
+        const res = await api('POST', '/api/sermon', { sermon }, key);
+        if (!res.ok) { toast(res.data.message || '저장하지 못했어요'); return; }
+        smOv[res.data.sermon.date] = res.data.sermon; try { localStorage.setItem('mh-sermon-ov', JSON.stringify(smOv)); } catch (e) { /* */ }
+        applySermonOverrides(); toast('저장했어요. Message와 홈에 바로 보여요');
+        fill(SM.sermons.find(x => x.date === sermon.date));
+      };
+      const rs = $('#se-reset', box);
+      if (rs) rs.onclick = async () => {
+        if (!(await confirmBox('처음 원고로 되돌리기', '고친 내용을 지우고 js/sermons.js의 처음 원고로 되돌릴까요?', '되돌리기', true))) return;
+        const res = await api('DELETE', `/api/sermon?date=${encodeURIComponent(s.date)}`, null, key);
+        if (!res.ok) { toast(res.data.message || '되돌리지 못했어요'); return; }
+        delete smOv[s.date]; try { localStorage.setItem('mh-sermon-ov', JSON.stringify(smOv)); } catch (e) { /* */ }
+        applySermonOverrides(); toast('처음 원고로 되돌렸어요');
+        fill(SM.sermons.find(x => x.date === s.date) || sermonFor(todayStr()));
+      };
+    };
+    fill(sermonFor(todayStr()) || { date: '' });
   }
   function mountAdmin(main) {
     let key = sessionStorage.getItem('mh-admin') || '';
@@ -696,6 +776,7 @@
       if (!res.ok) { sessionStorage.removeItem('mh-admin'); $('#ad-list', main).innerHTML = `<p class="small center">${esc(res.data.message || '불러오지 못했어요.')}</p>`; return; }
       sessionStorage.setItem('mh-admin', key);
       posts = res.data.posts || []; $('#ad-filter', main).hidden = false; draw();
+      drawSermonEditor($('#ad-sermon', main), key);
     };
     $('#ad-go', main).onclick = () => { key = $('#ad-key', main).value; if (key) load(); };
     $('#ad-key', main).onkeydown = e => { if (e.key === 'Enter') $('#ad-go', main).click(); };
@@ -2131,6 +2212,7 @@
   applySettings();
   render();
   if (S.timer) renderFocus(); // 카이로스 중에 앱을 다시 열면 집중 화면으로
+  loadSermonOverrides(); // 관리자가 고친 설교가 있으면 받아 와서 반영
   if (!storageOk) toast('저장 공간을 쓸 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.');
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
