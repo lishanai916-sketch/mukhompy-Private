@@ -95,7 +95,7 @@ module.exports = async function handler(req, res) {
         id: crypto.randomBytes(8).toString('hex'),
         at: Date.now(),
         nick,
-        avatar: clip(b.avatar, 4) || '🐣',
+        avatar: /^[a-z]{2,12}$/.test(String(b.avatar || '')) ? b.avatar : 'samuel',
         mbti: /^[EI][SN][TF][JP]$/.test(String(b.mbti || '')) ? b.mbti : undefined,
         ref: clip(b.ref, MAX.ref),
         text,
