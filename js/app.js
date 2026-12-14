@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -450,7 +450,7 @@
       <div class="sermon-key">${esc(s.key || '')}</div>
       ${pts.length ? `<div class="small"><b>📌 설교 핵심</b><ol class="sermon-points">${pts.map(t => { const [h, ...r] = t.replace(/^(첫째|둘째|셋째),\s*/, '').split(' — '); return `<li><b>${esc(h)}</b>${r.length ? `<br><span class="muted">${esc(r.join(' — '))}</span>` : ''}</li>`; }).join('')}</ol></div>` : ''}
       ${s.preached && s.preached.joy ? `<div class="small">💡 ${esc(s.preached.joy.replace(/^한 줄 요약:\s*/, ''))}</div>` : ''}
-      ${s.preached && s.preached.study ? `<details class="word-study small"><summary><b>📚 joy와 enjoy, 원어로 더 깊이</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${s.preached.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+      ${s.preached && s.preached.study ? `<details class="word-study small"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${s.preached.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
     </div>`;
   }
@@ -469,7 +469,7 @@
         <div class="sermon-key">${esc(s.key || '')}</div>
         <span class="tiny muted">${esc(SM.preacher || '')} · 주중에 주일 말씀을 다시 떠올려 봐</span>
       </div>
-      ${pr ? `<div class="card sky stack small"><b>⛪ ${esc(pr.title)}</b><span>함께 읽은 본문: ${pr.passages.map(esc).join(', ')}</span><span>${esc(pr.recap)}</span><ol style="margin:0;padding-left:18px;display:grid;gap:4px">${pr.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>💡 ${esc(pr.joy)}</span>${pr.study ? `<details class="word-study"><summary><b>📚 joy와 enjoy, 원어로 더 깊이</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${pr.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}<span>${pr.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
+      ${pr ? `<div class="card sky stack small"><b>⛪ ${esc(pr.title)}</b><span>함께 읽은 본문: ${pr.passages.map(esc).join(', ')}</span><span>${esc(pr.recap)}</span><ol style="margin:0;padding-left:18px;display:grid;gap:4px">${pr.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>💡 ${esc(pr.joy)}</span>${pr.study ? `<details class="word-study"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${pr.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}<span>${pr.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
       ${sl ? `<div class="card sky stack small"><b>🖼️ ${esc(sl.title)}</b><span>함께 읽은 본문: ${sl.passages.map(esc).join(', ')}</span><ol style="margin:0;padding-left:18px">${sl.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>${sl.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
       <h3 class="sermon-h">📝 설교 원고</h3>
       <div class="sermon-body">${body}</div>
@@ -888,7 +888,7 @@
     const paint = () => dots.forEach((d, i) => d.classList.toggle('on', i < pin.length));
     async function check() {
       const h = await hashPin(pin, S.settings.pinSalt);
-      if (h === S.settings.pinHash) { unlocked = true; render(); }
+      if (h === S.settings.pinHash) { unlocked = true; render(); if (S.timer) renderFocus(); }
       else { toast('비밀번호가 달라요'); pin = ''; paint(); }
     }
     $$('.pinpad [data-n]').forEach(b => b.onclick = () => { if (pin.length < 4) { pin += b.dataset.n; paint(); if (pin.length === 4) check(); } });
@@ -924,6 +924,7 @@
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
       ${sermonCard(sermonFor(today))}
+      ${applyCard()}
       <div class="m-only card">${miniCalHtml()}</div>
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>
       <div class="miniroom">${miniroomSvg(S.profile.avatar, mood ? mood.emoji : '', st.total)}
@@ -1019,7 +1020,7 @@
   }
   function mountQt(main) {
     const rerender = () => render();
-    mountKairos(main, rerender);
+    mountKairos(main, rerender); loadRank(main);
     const editEntry = main.querySelector('[data-edit-today]');
     if (editEntry) editEntry.onclick = () => { qt = Object.assign({}, S.entries[qt.date], { step: 0 }); rerender(); };
     const del = main.querySelector('[data-del-entry]');
@@ -1323,11 +1324,11 @@
     const now = Date.now();
     if (!S.timer) S.timer = { date: todayStr(), began: now, startedAt: now, acc: 0 };
     else if (!S.timer.startedAt) S.timer.startedAt = now;
-    save();
+    save(); syncRank(true);
   }
   function kPause() {
     const t = S.timer; if (!t || !t.startedAt) return;
-    t.acc = Math.min(KAIROS_CAP, t.acc + Date.now() - t.startedAt); t.startedAt = null; save();
+    t.acc = Math.min(KAIROS_CAP, t.acc + Date.now() - t.startedAt); t.startedAt = null; save(); syncRank(true);
   }
   function kEnd() {
     const t = S.timer; if (!t) return 0;
@@ -1338,7 +1339,7 @@
       day.sec += sec; day.sessions.push({ began: t.began, end: Date.now(), sec });
       S.kairos[t.date] = day;
     }
-    save();
+    save(); syncRank(true);
     return sec;
   }
   function kDaySec(d) { return (S.kairos[d] && S.kairos[d].sec) || 0; }
@@ -1387,15 +1388,16 @@
         <div class="k-week" aria-label="이번 주 머문 시간">
           ${week.map((d, i) => `<div class="kw ${d === today ? 'now' : ''}"><div class="kw-bar"><i style="height:${Math.round(secs[i] / max * 100)}%"></i></div><span>${DOW[i]}</span></div>`).join('')}
         </div>
-        <div class="tiny muted center">이번 주 합계 ${fmtDur(weekSum)} · 순위나 비교 없이 나만 보는 기록이야</div>
+        <div class="tiny muted center">이번 주 합계 ${fmtDur(weekSum)}</div>
         <a class="btn small ghost" href="#/church">🎵 이번 주 찬양 들으며 머물기</a>
       </div>
-    </section>`;
+    </section>
+    <div id="k-rank">${rankHtml()}</div>`;
   }
   function mountKairos(root, rerender) {
     $$('[data-k]', root).forEach(b => b.onclick = () => {
       const a = b.dataset.k;
-      if (a === 'start') kStart();
+      if (a === 'start') { kStart(); enterFocus(); }
       if (a === 'pause') { kPause(); toast('잠깐 멈췄어. 준비되면 계속해.'); }
       if (a === 'end') {
         const sec = kEnd();
@@ -1406,12 +1408,135 @@
   }
   function tickKairos() {
     if (S.timer && kElapsed() >= KAIROS_CAP && S.timer.startedAt) {
-      kPause(); toast('3시간이 지나서 카이로스를 잠깐 멈췄어. 끝내기를 눌러 기록해 줘.'); render(); return;
+      kPause(); toast('3시간이 지나서 카이로스를 잠깐 멈췄어. 끝내기를 눌러 기록해 줘.'); render(); renderFocus(); return;
     }
     $$('[data-kclock]').forEach(el => { el.textContent = fmtClock(kElapsed()); });
     $$('[data-ktoday]').forEach(el => { el.textContent = fmtDur(kTodaySec()); });
   }
   setInterval(tickKairos, 1000);
+
+  /* ---------------- 카이로스 청소년부 랭킹 (참여한 친구만, /api/rank) ---------------- */
+  let rankRange = 'day'; let rankData = null; let lastRankSync = 0;
+  function rankOn() { return !!(S.rank && S.rank.on && S.rank.pid); }
+  async function syncRank(force) {
+    if (!rankOn() || S.sample || !(S.joined && S.joined.code)) return;
+    if (!force && Date.now() - lastRankSync < 55 * 1000) return;
+    lastRankSync = Date.now();
+    const p = S.profile;
+    await api('POST', '/api/rank', { code: S.joined.code, pid: S.rank.pid, nick: p.nick, avatar: p.avatar, date: todayStr(), sec: kTodaySec(), live: !!(S.timer && S.timer.startedAt) });
+    if (force && document.getElementById('k-rank')) loadRank();
+  }
+  function rankRowHtml(x, i) {
+    const medal = ['🥇', '🥈', '🥉'][i] || `${i + 1}`;
+    return `<li class="rk-row ${x.mine ? 'mine' : ''}"><span class="rk-no">${medal}</span><span class="rk-av">${avatarHtml(x.a, 30)}</span><span class="rk-nick">${esc(x.n)}${x.mine ? ' <small>(나)</small>' : ''}${x.live ? ' <span class="rk-live">🔥 머무는 중</span>' : ''}</span><b class="rk-time">${fmtDur(x.s)}</b></li>`;
+  }
+  function rankHtml() {
+    const on = rankOn();
+    const d = rankData;
+    return `<section class="card rank-card stack small" aria-label="청소년부 카이로스 랭킹">
+      <div class="row between"><b>🏆 청소년부 카이로스 랭킹</b>
+        <span class="subtabs mini" role="tablist"><button role="tab" aria-selected="${rankRange === 'day'}" data-rr="day">오늘</button><button role="tab" aria-selected="${rankRange === 'week'}" data-rr="week">이번 주</button></span></div>
+      ${d ? `<div class="tiny muted">참여 ${d.total}명${d.liveCount ? ` · 🔥 지금 ${d.liveCount}명 머무는 중` : ''}${on && d.myRank ? ` · 내 순위 ${d.myRank}위` : ''}</div>` : ''}
+      ${d === null ? '<p class="tiny muted">순위를 불러오는 중…</p>' : d.error ? `<p class="tiny muted">${esc(d.error)}</p>` : d.list.length ? `<ol class="rk-list">${d.list.slice(0, 10).map(rankRowHtml).join('')}</ol>` : '<p class="tiny muted">아직 기록이 없어. 오늘 첫 번째로 머물러 볼까?</p>'}
+      ${on ? '<button class="btn small ghost" data-rank="leave">랭킹에서 빠지기</button>'
+        : `<button class="btn small primary" data-rank="join">🏆 랭킹 참여하기</button><span class="tiny muted">닉네임·캐릭터·머문 시간만 올라가. 일기 내용은 올라가지 않아.</span>`}
+      <span class="tiny muted">시간은 경쟁이 아니라 서로의 자리를 응원하는 표시야. 함께 머무는 친구들을 위해 기도해 줘 🙏</span>
+    </section>`;
+  }
+  async function loadRank(root) {
+    const box = $('#k-rank', root || document); if (!box) return;
+    const res = await api('GET', `/api/rank?range=${rankRange}&date=${todayStr()}${rankOn() ? '&pid=' + S.rank.pid : ''}`);
+    rankData = res.ok ? res.data : { error: (res.data && res.data.message) || '지금은 순위를 불러올 수 없어.', list: [] };
+    const b2 = $('#k-rank', root || document); if (b2) { b2.innerHTML = rankHtml(); mountRank(b2); }
+  }
+  function mountRank(box) {
+    $$('[data-rr]', box).forEach(b => b.onclick = () => { rankRange = b.dataset.rr; rankData = null; box.innerHTML = rankHtml(); mountRank(box); loadRank(); });
+    $$('[data-rank]', box).forEach(b => b.onclick = async () => {
+      if (S.sample) { toast('샘플 둘러보기 중에는 참여할 수 없어.'); return; }
+      if (b.dataset.rank === 'join') {
+        if (!(S.joined && S.joined.code) && !(await askCode())) return;
+        S.rank = { on: true, pid: (S.rank && S.rank.pid) || (uid() + uid()).replace(/[^a-z0-9]/g, '').slice(0, 16) }; save();
+        await syncRank(true); toast('랭킹에 참여했어! 🏆');
+      } else {
+        const pid = S.rank.pid; S.rank = { on: false, pid }; save();
+        if (S.joined && S.joined.code) await api('POST', '/api/rank', { code: S.joined.code, pid, leave: true, date: todayStr() });
+        toast('랭킹에서 빠졌어. 기록은 이 기기에만 남아.');
+      }
+      loadRank();
+    });
+  }
+  setInterval(() => { if (S.timer && S.timer.startedAt) syncRank(false); }, 60 * 1000);
+
+  /* ---------------- 카이로스 집중 모드 (한 화면에만 머물기) ----------------
+   * 카이로스를 시작하면 화면 전체를 덮는 집중 화면이 뜸. 화면이 꺼지지 않게 하고(지원 기기),
+   * 다른 앱·탭으로 나가면 타이머가 자동으로 멈춤. 단, 집중 화면의 '말씀 읽기'로 나간 건 멈추지 않음. */
+  let focusHidden = false; let wordTripUntil = 0; let wakeLock = null; let leftWhileRunning = false;
+  function focusOn() { return !!(S.timer && !focusHidden && unlocked && S.profile); }
+  async function keepAwake(on) {
+    try {
+      if (on && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+      if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (e) { wakeLock = null; }
+  }
+  function focusHtml() {
+    const t = S.timer; const running = t && t.startedAt; const p = planFor(todayStr());
+    return `<div class="focus ${running ? 'running' : 'paused'}" role="dialog" aria-modal="true" aria-label="카이로스 집중 모드">
+      <div class="f-top"><span>⏳ 카이로스 집중 모드</span><button class="btn small ghost" data-f="hide" aria-label="집중 화면 잠깐 내리기">내리기 ▾</button></div>
+      <div class="f-mid">
+        <div class="k-light" aria-hidden="true"><i></i></div>
+        <div class="f-clock" data-kclock role="timer" aria-live="off">${fmtClock(kElapsed())}</div>
+        <div class="f-state">${running ? '하나님 앞에 머무는 중…' : '잠깐 멈춤'}</div>
+        ${leftWhileRunning && !running ? '<div class="f-note">다른 앱으로 나가서 타이머를 멈췄어. 준비되면 계속해.</div>' : ''}
+        <div class="f-key">“${esc(p.key)}”<br><small>${esc(p.ref || '')}</small></div>
+        <a class="btn small" data-f="word" href="${p.url}" target="_blank" rel="noopener">📖 오늘 말씀 읽기 ↗</a>
+        <div class="f-today">오늘 머문 시간 <b data-ktoday>${fmtDur(kTodaySec())}</b></div>
+      </div>
+      <div class="f-btns">
+        ${running ? '<button class="btn" data-f="pause">❚❚ 잠깐 멈춤</button>' : '<button class="btn primary" data-f="start">▶ 계속하기</button>'}
+        <button class="btn" data-f="end">■ 끝내기</button>
+      </div>
+      <p class="f-tip">휴대폰을 내려놓고, 이 화면에만 머물러 봐. 다른 앱으로 나가면 타이머가 멈춰.</p>
+    </div>`;
+  }
+  function setFocusLock(on) { document.documentElement.classList.toggle('focus-lock', on); }
+  function renderFocus() {
+    let root = document.getElementById('focus-root');
+    if (!root) { root = document.createElement('div'); root.id = 'focus-root'; document.body.appendChild(root); }
+    if (!focusOn()) {
+      if (root.innerHTML) { root.innerHTML = ''; setFocusLock(false); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+      keepAwake(false); return;
+    }
+    root.innerHTML = focusHtml(); setFocusLock(true);
+    keepAwake(!!S.timer.startedAt);
+    $$('[data-f]', root).forEach(b => b.addEventListener('click', e => {
+      const a = b.dataset.f;
+      if (a === 'word') { wordTripUntil = Date.now() + 30 * 60 * 1000; return; } // 말씀 읽으러 나간 건 멈추지 않음
+      e.preventDefault();
+      if (a === 'hide') { focusHidden = true; renderFocus(); toast('집중 화면을 내렸어. 위쪽 ⏳ 시계를 누르면 다시 열려.'); render(); return; }
+      if (a === 'pause') { kPause(); }
+      if (a === 'start') { leftWhileRunning = false; kStart(); }
+      if (a === 'end') { const sec = kEnd(); leftWhileRunning = false; focusHidden = false; toast(sec >= 10 ? `${fmtDur(sec)} 동안 하나님 앞에 머물렀어 🙏` : '10초보다 짧아서 기록하지 않았어'); }
+      renderFocus(); render();
+    }));
+  }
+  function enterFocus() {
+    focusHidden = false; leftWhileRunning = false; renderFocus();
+    const el = document.documentElement;
+    if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!S.timer) return;
+    if (document.visibilityState === 'hidden') {
+      if (S.timer.startedAt && Date.now() > wordTripUntil) { kPause(); leftWhileRunning = true; }
+      keepAwake(false);
+    } else {
+      wordTripUntil = 0;
+      if (leftWhileRunning) focusHidden = false;
+      renderFocus(); render();
+    }
+  });
+  // 위쪽 ⏳ 시계를 누르면 집중 화면으로 돌아오기
+  document.addEventListener('click', e => { const k = e.target.closest && e.target.closest('.k-pill'); if (k && S.timer) { e.preventDefault(); enterFocus(); } });
 
   /* ---------------- 예수동행 일기 ---------------- */
   const WALK_LEVELS = [
@@ -1631,12 +1756,23 @@
     const [ic, lb] = catOf(ev.cat);
     return `<button class="entry-item" data-ev="${esc(ev.date + '|' + ev.title)}"><span class="ei-top"><span>${prettyDate(ev.date)}${ev.end ? ' ~ ' + prettyDate(ev.end) : ''}</span><span>${ic} ${lb}</span></span><span class="ei-apply">${esc(ev.title)}</span></button>`;
   }
+  // 신청 링크 (https 주소만)
+  function applyBtn(ev) { return ev.apply && /^https:\/\//.test(ev.apply) ? `<a class="btn small primary" href="${esc(ev.apply)}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">📝 신청하기 ↗</a>` : ''; }
+  function applyCard() {
+    const t = todayStr();
+    const list = (C.events || []).filter(ev => ev.apply && ev.cat === 'retreat' && (ev.end || ev.date) >= t);
+    if (!list.length) return '';
+    return `<div class="card sky stack small apply-card"><b>❄️ 청소년부 겨울 수련회 신청</b>
+      ${list.map(ev => `<div class="row between" style="gap:8px;align-items:center"><span><b>${esc(ev.title.split(' · ')[0])}</b> ${prettyDate(ev.date)}${ev.end ? ' ~ ' + prettyDate(ev.end) : ''}</span>${applyBtn(ev)}</div>`).join('')}
+      <span class="tiny muted">얼리버드 5만원은 12월 31일까지 · 신청서는 구글 설문으로 열려요</span></div>`;
+  }
   function eventModal(list, title) {
     modal(title, list.map(ev => { const [ic, lb] = catOf(ev.cat); return `<div class="card paper stack">
       <b>${ic} ${esc(ev.title)}</b>
       <span class="small">📅 ${prettyDate(ev.date)}${ev.end ? ' ~ ' + prettyDate(ev.end) : ''}${ev.time ? ' · ⏰ ' + esc(ev.time) : ''}</span>
       ${ev.place ? `<span class="small">📍 ${esc(ev.place)}</span>` : ''}
       ${ev.desc ? `<span class="small">${esc(ev.desc)}</span>` : ''}
+      ${applyBtn(ev)}
       <span class="tiny muted">${lb}</span></div>`; }).join('') || '<p class="small">일정이 없어요.</p>');
   }
   function calCells(ym, today, attr) {
@@ -1908,6 +2044,7 @@
     return `<div class="stack small">
       <h2 class="sec-title">개인정보 안내</h2>
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판 서버에 저장돼.</div>
+      <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
       <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·오늘 말씀 장절과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
       <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
       <div><b>어디에 저장해?</b><br>나눔에 올린 글을 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
@@ -1934,11 +2071,12 @@
   window.addEventListener('hashchange', () => { praisePlaying = false; const mr = document.getElementById('modal-root'); if (mr) mr.innerHTML = ''; if (route().name === 'qt' && qt && qt.step === 'done') { qt = null; } render(); });
   applySettings();
   render();
+  if (S.timer) renderFocus(); // 카이로스 중에 앱을 다시 열면 집중 화면으로
   if (!storageOk) toast('저장 공간을 쓸 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.');
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
       // 앱을 다시 열 때마다 새 버전 확인
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && reg) reg.update().catch(() => {}); });
     }).catch(() => {}));
     // 새 버전이 설치되면 한 번만 새로고침해서 바로 반영
     if (navigator.serviceWorker.controller) {
