@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.3';
+  const VERSION = '1.7.4';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -362,12 +362,12 @@
 
     const views = {
       home: [viewHome, mountHome], qt: [viewQt, mountQt], diary: [viewDiary, mountDiary],
-      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [r => { shareKind = 'qt'; return viewShare(r); }, mountShare], read: [r => { shareKind = 'read'; return viewShare(r); }, mountShare], message: [viewMessage, null], praise: [viewPraise, mountChurch], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
+      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [r => { shareKind = 'qt'; return viewShare(r); }, mountShare], read: [r => { shareKind = 'read'; return viewShare(r); }, mountShare], message: [viewMessage, null], praise: [viewPraise, mountChurch], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], comic: [viewComic, mountComic], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
       help: [() => `<h2 class="sec-title">도움이 필요할 때</h2>${helpHtml()}`, null],
       privacy: [viewPrivacy, null], season: [viewSeason, null]
     };
     const v = views[r.name] || views.home;
-    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name === 'sermon' ? 'message' : r.name === 'season' ? 'home' : r.name, v[0](r));
+    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name === 'sermon' || r.name === 'comic' ? 'message' : r.name === 'season' ? 'home' : r.name, v[0](r));
     mountShell();
     if (v[1]) v[1]($('#main'), r);
   }
@@ -485,6 +485,38 @@
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
       ${full ? '' : `<a class="btn small" href="#/message" style="align-self:flex-start">🕯️ Message에서 설교 핵심 보기 →</a>`}
     </div>`;
+  }
+  /* ---------------- 설교 만화 (js/comics.js) ---------------- */
+  const COMICS = (window.MH_COMICS || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const comicsSoFar = () => COMICS.filter(c => c.date <= todayStr());
+  function comicCard(c) {
+    const p = c.panels[0];
+    return `<a class="card comic-card" href="#/comic?d=${c.date}"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="" loading="lazy">
+      <span class="tiny muted">💬 설교 만화 · ${prettyDate(c.date)}</span><b>${esc(c.title)}</b><span class="btn small primary">만화 보기</span></a>`;
+  }
+  function homeComic() { // 설교한 주일부터 일주일 동안
+    const c = comicsSoFar()[0];
+    return c && diffDays(c.date, todayStr()) < 7 ? comicCard(c) : '';
+  }
+  function viewComic(r) {
+    const c = comicsSoFar().find(x => x.date === r.params.get('d'));
+    if (!c) return '<div class="stack"><p>만화를 찾지 못했어요.</p><a class="btn small" href="#/message">← Message 목록</a></div>';
+    const s = (SM.sermons || []).find(x => x.date === c.date);
+    return `<div class="stack">
+      <a class="small" href="#/message">← Message 목록</a>
+      <h2 class="sec-title">💬 ${esc(c.title)} <small>${prettyDate(c.date)} 주일 설교</small></h2>
+      <p class="tiny muted" style="margin:0">그림을 누르면 크게 볼 수 있어.</p>
+      <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}" ${i > 1 ? 'loading="lazy"' : ''}></button>`).join('')}</div>
+      ${s ? `<a class="btn small" href="#/sermon?d=${s.date}" style="align-self:flex-start">📜 설교 전문 보기</a>` : ''}
+      <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a>
+    </div>`;
+  }
+  function mountComic(main, r) {
+    const c = COMICS.find(x => x.date === r.params.get('d'));
+    $$('[data-panel]', main).forEach(b => b.onclick = () => {
+      const p = c.panels[Number(b.dataset.panel)];
+      modal('크게 보기', `<div class="comic-zoom" tabindex="0"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}"></div>`);
+    });
   }
   function viewSermon(r) {
     const s = (SM.sermons || []).find(x => x.date === r.params.get('d')) || sermonFor(todayStr());
@@ -1010,6 +1042,7 @@
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
       ${sermonCard(sermonFor(today))}
+      ${homeComic()}
       ${applyCard()}
       <div class="m-only card">${miniCalHtml()}</div>
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>
@@ -1982,6 +2015,8 @@
       <h2 class="sec-title">🕯️ Message <small>${esc(SM.series || '주일 설교')}</small></h2>
       ${sermonCard(cur, true)}
       ${cur ? `<a class="btn small" href="#/sermon?d=${cur.date}" style="align-self:flex-start">📜 설교 전문 보기</a>` : ''}
+      ${comicsSoFar().length ? `<h2 class="sec-title">💬 설교 만화</h2>${comicCard(comicsSoFar()[0])}` : ''}
+      ${comicsSoFar().length > 1 ? `<div class="card"><ul class="msg-list">${comicsSoFar().slice(1).map(x => `<li><a href="#/comic?d=${x.date}"><b>${esc(x.title)}</b><br><span class="tiny muted">${prettyDate(x.date)}</span></a></li>`).join('')}</ul></div>` : ''}
       ${list.length > 1 ? `<h2 class="sec-title">지난 Message</h2>
       <div class="card"><ul class="msg-list">${list.filter(x => x !== cur).map(x => `<li><a href="#/sermon?d=${x.date}"><b>${esc(x.title)}</b><br><span class="tiny muted">${prettyDate(x.date)} · ${esc(x.week)} · ${esc(x.passage || '')}</span></a></li>`).join('')}</ul></div>` : ''}
     </div>`;

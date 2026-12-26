@@ -585,3 +585,13 @@ html.focus-lock, html.focus-lock body { overflow: hidden; }
 .sermon-card a:not(.btn) { color: #8a5a00; }
 .sermon-card .btn { color: #2b2118; background: #fff; }
 .bgm-pill { color: #2b2118 !important; }
+
+/* 설교 만화 */
+.comic-card { display: grid; gap: 6px; text-decoration: none; color: inherit; }
+.comic-card img { width: 100%; height: auto; max-height: 260px; object-fit: cover; object-position: top; border-radius: 6px; }
+.comic-card .btn { justify-self: start; }
+.comic { display: grid; gap: 10px; }
+.comic button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.comic img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.comic-zoom { overflow: auto; max-height: 74vh; -webkit-overflow-scrolling: touch; }
+.comic-zoom img { display: block; width: auto; height: auto; min-width: 150%; max-width: none; }
