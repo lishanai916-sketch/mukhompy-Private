@@ -67,5 +67,17 @@ window.MH_SEASONS = (function () {
     const id = setting === 'auto' ? idFor(d) : (LIST[setting] ? setting : idFor(d));
     return Object.assign({ id, adventWeek: id === 'advent' ? adventWeek(d) : 0 }, LIST[id]);
   }
-  return { LIST, idFor, current, easterOf, adventStart };
+  // 새해 테마: 기간 안이면 { look, year, dday }, 아니면 null (js/church.js 의 newYear)
+  const LOOKS = ['sunrise', 'snow'];
+  function newYear(cfg, force, date) {
+    const t = dayOnly(date || new Date()), c = cfg || {};
+    const look = LOOKS.includes(force) ? force : c.look;
+    if (!LOOKS.includes(look)) return null;
+    const md = `${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    const inside = c.from <= c.to ? md >= c.from && md <= c.to : md >= c.from || md <= c.to;
+    if (!inside && look !== force) return null;
+    const year = t.getMonth() >= 6 ? t.getFullYear() + 1 : t.getFullYear();
+    return { look, year, dday: Math.max(0, Math.round((mk(year, 1, 1) - t) / DAY)) };
+  }
+  return { LIST, idFor, current, newYear, easterOf, adventStart };
 })();
