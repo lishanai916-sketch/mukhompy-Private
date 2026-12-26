@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.11';
+  const VERSION = '1.7.12';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
