@@ -21,7 +21,7 @@
 ## 데이터와 개인정보
 - 일기·타이머·예수동행 일기·방명록은 모두 브라우저 `localStorage`에만 저장됩니다. 로그인·분석 도구가 없습니다.
 - 학생이 **출석 체크**를 누르면 반·이름·시각·성경 읽음 표시가 `api/attend.js`를 거쳐 같은 Upstash Redis에 저장됩니다. 담당 선생님만 볼 수 있습니다.
-- 학생이 **나눔**에서 직접 올린 글만 `api/posts.js`(Vercel 서버리스 함수)를 거쳐 Upstash Redis에 저장됩니다. 올릴 때 입장 코드를 서버에서 다시 확인합니다.
+- 학생이 **나눔**에서 직접 올린 글만 `api/posts.js`(Vercel 서버리스 함수)를 거쳐 Upstash Redis에 저장됩니다. 올릴 때 입장 코드를 서버에서 다시 확인합니다. 글쓴이의 반과 이름은 글과 따로 저장되어(90일 뒤 자동 삭제) 관리자 화면에서만 보이고, 학생은 이름 없이 올리기를 고를 수도 있습니다.
 
 ## 나눔 게시판 설정 (Vercel)
 1. Vercel → mukhompy 프로젝트 → **Storage** → Create Database → **Upstash for Redis**(Free) → 이 프로젝트에 Connect (`KV_REST_API_URL`, `KV_REST_API_TOKEN` 자동 등록)

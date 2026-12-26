@@ -5,8 +5,11 @@
  *
  * GET    /api/posts                       공개글 목록 (누구나)
  * GET    /api/posts?all=1   + x-admin-key  공개글 + 비밀글 (관리자)
- * POST   /api/posts         {code, nick, avatar, ref, text, vis}  글 올리기 (입장 코드 필요)
+ * POST   /api/posts         {code, nick, avatar, ref, text, vis, who?}  글 올리기 (입장 코드 필요)
  * DELETE /api/posts?id=...  + x-admin-key  글 지우기 (관리자)
+ *
+ * 글쓴이의 반과 이름(who: {c, n, agree})은 글(mh:posts)에 넣지 않고 mh:post:who:글id 에 따로 저장합니다. 90일 뒤 자동 삭제.
+ * 관리자 목록(all=1)에만 붙여 보내고, 공개 목록과 글을 올린 뒤의 답에는 절대 넣지 않습니다.
  *
  * 관리자 키: 환경변수 ADMIN_KEY(10자 이상). 정하지 않으면 관리자 기능은 열리지 않습니다.
  * 입장 코드: 환경변수 ENTRY_CODE_HASH (없으면 js/church.js 와 같은 값)
@@ -15,7 +18,10 @@ const crypto = require('crypto');
 
 const LIST = 'mh:posts';
 const MAX_POSTS = 1000;
-const MAX = { nick: 12, text: 800, ref: 60 };
+const MAX = { nick: 12, text: 800, ref: 60, cls: 12, name: 12 };
+const WHO = 'mh:post:who:';
+const WHO_TTL = String(90 * 86400);
+const KEY_TRIES = 10; // 관리자 키를 이만큼 틀리면 그 주소는 10분 동안 막음 (api/attend.js 와 횟수를 같이 셈)
 const DEMO_ENTRY_HASH = 'ec75ebeecd5a0aee4f8786c3461cec2f6e69782bc3c386d0bdec8587ea044a66';
 const OLD_DEMO_HASH = 'b970286fc72a28bfcc74ca29d280e7cf63ac9056d8db8de292299e1224a1a1d7'; // 예전에 공개됐던 시연용 키. ADMIN_KEY로 정해도 받지 않습니다
 const ADMIN_KEY_MIN = 10;
@@ -70,6 +76,31 @@ async function allPosts() {
   return (raw || []).map(s => { try { return JSON.parse(s); } catch (e) { return null; } }).filter(Boolean);
 }
 
+// 한 줄짜리 글자만 (반, 이름)
+const line = (s, n) => clip(String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' '), n);
+function whoOf(b) {
+  const w = b.who; if (!w || w.agree !== true) return null;
+  const c = line(w.c, MAX.cls); const n = line(w.n, MAX.name);
+  return c && n ? { c, n } : null;
+}
+async function withWho(posts) {
+  if (!posts.length) return posts;
+  const got = await redis(['MGET', ...posts.map(p => WHO + p.id)]);
+  return posts.map((p, i) => {
+    let w = null; try { const v = got && got[i]; w = typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { /* 이름 없이 보여 줌 */ }
+    return w ? Object.assign({}, p, { who: { c: w.c, n: w.n } }) : p;
+  });
+}
+// 이름이 걸린 화면이라 관리자 키를 계속 넣어 보지 못하게 한다. 통과하면 true
+async function adminOnly(req, res) {
+  const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '').split(',')[0].trim() || 'unknown';
+  const k = 'mh:att:rl:key:' + sha('a:' + ip).slice(0, 16);
+  if (Number(await redis(['GET', k])) >= KEY_TRIES) { send(res, 429, { error: 'rate', message: '관리자 키를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.' }); return false; }
+  if (isAdmin(req)) return true;
+  if (req.headers['x-admin-key'] && (await redis(['INCR', k])) === 1) await redis(['EXPIRE', k, '600']);
+  denyAdmin(res); return false;
+}
+
 function denyAdmin(res) {
   return send(res, 401, { error: 'admin', message: adminKey() ? '관리자 키가 맞지 않아요.' : `Vercel에 관리자 키(ADMIN_KEY, ${ADMIN_KEY_MIN}자 이상)를 먼저 정해 주세요.` });
 }
@@ -81,8 +112,8 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET') {
       const posts = await allPosts();
       if (url.searchParams.get('all')) {
-        if (!isAdmin(req)) return denyAdmin(res);
-        return send(res, 200, { posts });
+        if (!(await adminOnly(req, res))) return undefined;
+        return send(res, 200, { posts: await withWho(posts) });
       }
       return send(res, 200, { posts: posts.filter(p => p.vis === 'public').slice(0, 200) });
     }
@@ -117,18 +148,21 @@ module.exports = async function handler(req, res) {
         const t = Math.max(f, Math.min(150, parseInt(b.read.to, 10) || f));
         post.kind = 'read'; post.read = { b: b.read.b, n: clip(b.read.n, 10), from: f, to: t };
       }
+      const who = adminKey() ? whoOf(b) : null; // 볼 선생님이 없으면(관리자 키 미설정) 이름도 받지 않음
+      if (who) await redis(['SET', WHO + post.id, JSON.stringify(who), 'EX', WHO_TTL]);
       await redis(['LPUSH', LIST, JSON.stringify(post)]);
       await redis(['LTRIM', LIST, '0', String(MAX_POSTS - 1)]);
       return send(res, 201, { post });
     }
 
     if (req.method === 'DELETE') {
-      if (!isAdmin(req)) return denyAdmin(res);
+      if (!(await adminOnly(req, res))) return undefined;
       const id = url.searchParams.get('id');
       const raw = await redis(['LRANGE', LIST, '0', String(MAX_POSTS - 1)]);
       const hit = (raw || []).find(s => { try { return JSON.parse(s).id === id; } catch (e) { return false; } });
       if (!hit) return send(res, 404, { error: 'not_found' });
       await redis(['LREM', LIST, '1', hit]);
+      await redis(['DEL', WHO + id]);
       return send(res, 200, { ok: true });
     }
 

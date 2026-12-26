@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.8.3';
+  const VERSION = '1.9.0';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -748,8 +748,53 @@
         ${p.vis === 'secret' ? '<span class="pill secret-pill">🔒 비밀글</span>' : ''}${opts.mine ? '<span class="pill">내 글</span>' : ''}</div>
       ${p.kind === 'read' && p.read ? `<div class="read-badge">📚 <a href="${bibleUrl(p.read.b, p.read.from)}" target="_blank" rel="noopener">${esc(readLabel(p.read))}</a> 통독 완료!</div>` : ''}
       ${p.text ? `<div class="post-text">${esc(p.text)}</div>` : ''}
+      ${opts.admin ? `<div class="post-who small">${p.who ? `🙋 <b>${esc(p.who.c)} ${esc(p.who.n)}</b>` : '<span class="muted">이름을 남기지 않은 글이에요</span>'}</div>` : ''}
       ${opts.del ? `<div class="row end"><button class="btn small danger" data-del="${esc(p.id)}">삭제</button></div>` : ''}
     </article>`;
+  }
+  /* 은혜나눔 글쓴이: 친구들에게는 닉네임만, 반과 이름은 관리자 화면에서만 보인다 (api/posts.js 의 who).
+   * 이 기기에는 S.who = { c: 반, n: 이름 } 으로 남아 한 번만 적으면 된다. */
+  const CLASSES = ['중1 여', '중1 남', '중2 남', '중2·3 여', '중3 남 A', '중3 남 B', '고1', '고2·3 남', '고2·3 여']; // 출석 명단이 없을 때
+  let whoOff = false; // 이번 글만 이름 없이
+  async function mountWho(box) {
+    if (!attInfo) { const r = await api('GET', '/api/attend'); if (r.ok) attInfo = r.data; }
+    if (box.isConnected) drawWho(box);
+  }
+  function drawWho(box, edit) {
+    const classes = attInfo && attInfo.classes && attInfo.classes.length ? attInfo.classes : CLASSES;
+    const w = S.who && classes.includes(S.who.c) ? S.who : null;
+    const offBtn = '<label class="att-check small"><input type="checkbox" id="who-off"> 이번 글은 이름 없이 올릴래</label>';
+    const bindOff = () => { const o = $('#who-off', box); o.checked = whoOff; o.onchange = () => { whoOff = o.checked; const f = $('#who-form', box); if (f) f.hidden = whoOff; }; o.onchange(); };
+    if (w && !edit) {
+      box.innerHTML = `<div class="who-box small"><div class="row between"><span>👩‍🏫 선생님만 보는 이름<br><b>${esc(w.c)} ${esc(w.n)}</b></span><button type="button" class="att-link" id="who-edit">바꾸기</button></div>
+        <span class="tiny muted">친구들에게는 닉네임 <b>${esc(S.profile.nick)}</b>만 보여.</span>${offBtn}</div>`;
+      $('#who-edit', box).onclick = () => { whoOff = false; drawWho(box, true); }; bindOff();
+      return;
+    }
+    const pre = w || (S.att && classes.includes(S.att.c) ? S.att : null);
+    let cls = (pre && pre.c) || linkClass(classes);
+    box.innerHTML = `<div class="who-box small"><b>👩‍🏫 선생님께 누가 썼는지 알려 줘</b>
+      <span class="tiny muted">친구들에게는 닉네임 <b>${esc(S.profile.nick)}</b>만 보여. 반과 이름은 <b>담당 선생님만</b> 볼 수 있어.</span>
+      <div id="who-form"><div class="field small">우리 반</div><div class="chips">${classes.map(c => `<button type="button" class="chip" data-who-c="${esc(c)}" aria-pressed="${c === cls}">${esc(c)}</button>`).join('')}</div>
+        <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="who-n" maxlength="12" autocomplete="off" value="${esc((pre && pre.n) || '')}"></label>
+        <label class="att-check tiny" style="margin-top:8px"><input type="checkbox" id="who-ok"> 읽었어. 앞으로 올리는 글에 내 반과 이름을 붙여 선생님께 보일게. 이름은 90일 뒤 지워져.</label></div>
+      ${offBtn}</div>`;
+    $$('[data-who-c]', box).forEach(b => b.onclick = () => { cls = b.dataset.whoC; $$('[data-who-c]', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    box.whoRead = () => ({ c: cls, n: $('#who-n', box).value.trim(), ok: $('#who-ok', box).checked });
+    bindOff();
+  }
+  // 올리기 직전에 부른다. { who } 또는 { stop: 안내 문구 }
+  function takeWho(box) {
+    if (whoOff) return { who: undefined };
+    const f = $('#who-form', box);
+    if (f) {
+      const v = box.whoRead();
+      if (!v.c) return { stop: '우리 반을 골라 줘' };
+      if (!v.n) return { stop: '이름을 적어 줘. 선생님만 볼 수 있어' };
+      if (!v.ok) return { stop: '이름 안내를 읽고 체크해 줘' };
+      S.who = { c: v.c, n: v.n }; save(); drawWho(box);
+    }
+    return S.who ? { who: { c: S.who.c, n: S.who.n, agree: true } } : { stop: '잠깐 뒤에 다시 눌러 줘' };
   }
   function entryToText(e) {
     if (!e) return '';
@@ -854,7 +899,8 @@
           <button type="button" class="chip" role="radio" data-vis="public" aria-checked="true" aria-pressed="true">🌏 공개글<br><span class="tiny">청소년부 친구들과 나눔</span></button>
           <button type="button" class="chip" role="radio" data-vis="secret" aria-checked="false" aria-pressed="false">🔒 비밀글<br><span class="tiny">선생님(관리자)만 보기</span></button>
         </div>
-        <p class="tiny muted" style="margin:8px 0">올린 글은 청소년부 게시판 서버에 저장돼. 실명·학교·연락처 같은 개인정보는 쓰지 마. 지우고 싶으면 선생님께 말해 줘.</p>
+        <p class="tiny muted" style="margin:8px 0">올린 글은 청소년부 게시판 서버에 저장돼. 글 안에는 실명·학교·연락처 같은 개인정보를 쓰지 마. 지우고 싶으면 선생님께 말해 줘. <a href="#/privacy">자세히</a></p>
+        <div id="sh-who"></div>
         <button class="btn primary block" id="sh-post">올리기</button>
       </div>
       ${sm ? `<h2 class="sec-title">이 말씀의 나눔 <small id="sh-n"></small></h2><div id="sh-here" class="stack"><p class="small muted center">불러오는 중…</p></div>` : ''}
@@ -891,6 +937,7 @@
       const fix = () => { const k = BOOK[bookSel.value].k; ['#rd-from', '#rd-to'].forEach(id => { const el = $(id, main); el.max = k; if (Number(el.value) > k) el.value = k; }); };
       bookSel.onchange = () => { $('#rd-from', main).value = 1; $('#rd-to', main).value = 1; fix(); }; fix();
     }
+    const whoBox = $('#sh-who', main); whoOff = false; mountWho(whoBox);
     let vis = 'public';
     $$('[data-vis]', main).forEach(b => b.onclick = () => {
       vis = b.dataset.vis;
@@ -946,19 +993,20 @@
         read = { b: bc, n: BOOK[bc].n, from: f, to: t };
       } else if (!text) { toast('나눌 내용을 적어 줘'); ta.focus(); return; }
       if (S.sample) { toast('샘플 둘러보기 중에는 올릴 수 없어. 샘플을 지우고 시작해 줘.'); return; }
+      const tw = takeWho(whoBox); if (tw.stop) { toast(tw.stop); whoBox.scrollIntoView({ block: 'center' }); return; }
       if (!(S.joined && S.joined.code) && !(await askCode())) return;
       const btn = $('#sh-post', main); btn.disabled = true; btn.textContent = '올리는 중…';
       const p = S.profile;
       const res = await api('POST', '/api/posts', read
-        ? { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, kind: 'read', read, ref: readLabel(read), text, vis }
-        : { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, ref: sm ? sm.passage : planFor(from && e ? e.date : todayStr()).ref, sermon: sm ? sm.date : undefined, text, vis });
+        ? { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, kind: 'read', read, ref: readLabel(read), text, vis, who: tw.who }
+        : { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, ref: sm ? sm.passage : planFor(from && e ? e.date : todayStr()).ref, sermon: sm ? sm.date : undefined, text, vis, who: tw.who });
       btn.disabled = false; btn.textContent = '올리기';
       if (!res.ok) {
         if (res.data.error === 'code') { S.joined.code = null; save(); }
         toast(res.data.message || '올리지 못했어. 잠시 뒤에 다시 해 줘.'); return;
       }
       S.myPosts.unshift(res.data.post); S.myPosts = S.myPosts.slice(0, 100); myIds.add(res.data.post.id); save();
-      ta.value = ''; shDraft = ''; cnt();
+      ta.value = ''; shDraft = ''; cnt(); whoOff = false; drawWho(whoBox);
       if (read) { markRead(read.b, read.from, read.to); save(); toast(`📚 ${readLabel(read)} 통독 인증 완료!`); render(); return; }
       toast(vis === 'secret' ? '🔒 선생님께만 보냈어' : '🌏 친구들과 나눴어!');
       mySecrets(); load();
@@ -995,10 +1043,11 @@
       $('#att-edit', box).onclick = () => drawAttend(box, true);
       return;
     }
-    let cls = (a && a.c) || linkClass(attInfo.classes);
+    const pre = a || (S.who && attInfo.classes.includes(S.who.c) ? S.who : null); // 은혜나눔에서 적은 이름이 있으면 미리 채움
+    let cls = (pre && pre.c) || linkClass(attInfo.classes);
     box.innerHTML = `<div class="card yellow att"><b>🙋 출석 체크</b>
       <div class="field small">우리 반</div><div class="chips">${attInfo.classes.map(c => `<button type="button" class="chip" data-att-c="${esc(c)}" aria-pressed="${c === cls}">${esc(c)}</button>`).join('')}</div>
-      <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="att-n" maxlength="12" autocomplete="off" value="${esc((a && a.n) || '')}"></label>
+      <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="att-n" maxlength="12" autocomplete="off" value="${esc((pre && pre.n) || '')}"></label>
       <label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label>
       <div class="att-note tiny">반, 이름, 온 날짜와 시각, 성경 읽기 표시가 청소년부 서버에 90일 동안 저장되고 <b>담당 선생님만</b> 볼 수 있어. 안 해도 홈피는 그대로 쓸 수 있어. <a href="#/privacy">자세히</a>
         <label class="att-check"><input type="checkbox" id="att-ok"> 읽었어. 내 출석을 남길게.</label></div>
@@ -1167,7 +1216,7 @@
     const draw = () => {
       const list = posts.filter(p => f === 'all' || p.vis === f);
       $('#ad-list', main).innerHTML = `<p class="tiny muted" style="margin:0">비밀글 ${posts.filter(p => p.vis === 'secret').length}개 · 공개글 ${posts.filter(p => p.vis === 'public').length}개</p>` +
-        (list.length ? list.map(p => postHtml(p, { del: true })).join('') : '<p class="small muted center">글이 없어요.</p>');
+        (list.length ? list.map(p => postHtml(p, { del: true, admin: true })).join('') : '<p class="small muted center">글이 없어요.</p>');
       $$('[data-del]', main).forEach(b => b.onclick = async () => {
         if (!(await confirmBox('글 삭제', '이 글을 게시판에서 지울까요? 되돌릴 수 없어요.', '삭제', true))) return;
         const res = await api('DELETE', `/api/posts?id=${encodeURIComponent(b.dataset.del)}`, null, key);
@@ -1278,7 +1327,7 @@
       <div class="card sky small">
         🔒 <b>내 묵상 일기는 내 폰에만 저장돼.</b> 내가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판에 올라가. 공개글은 친구들이, 비밀글은 선생님만 볼 수 있어.<br>
         대신 브라우저 데이터를 지우거나 폰을 바꾸면 사라지니까, 가끔 <b>설정 → 백업</b>을 해 줘.<br>
-        실명 말고 <b>닉네임</b>을 써 줘. 이름은 홈의 <b>출석 체크</b>를 누를 때만 받고 선생님만 볼 수 있어.
+        실명 말고 <b>닉네임</b>을 써 줘. 진짜 이름은 <b>출석 체크</b>와 <b>은혜나눔</b>에서만 받고 선생님만 볼 수 있어.
       </div>
       <label class="field">홈피에서 쓸 닉네임 (최대 ${MAX.nick}자)
         <input class="input" type="text" id="ob-nick" maxlength="${MAX.nick}" placeholder="예: 말씀새싹" autocomplete="off"></label>
@@ -2612,11 +2661,11 @@
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글, 네가 참여를 누른 <b>🏆 랭킹</b>, <b>🙋 출석 체크</b>만 청소년부 서버에 저장돼.</div>
       <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
-      <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·말씀 장절(설교 나눔이면 설교 날짜도)과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
+      <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·말씀 장절(설교 나눔이면 설교 날짜도)과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 글 안에는 실명·학교·연락처를 쓰지 마.<br>• 글쓴이 이름: 선생님이 누가 쓴 글인지 알고 챙기려고 반과 이름을 함께 받아. 친구들에게는 닉네임만 보이고, 반과 이름은 관리자 키를 가진 담당 선생님만 볼 수 있어.<br>• 보관 기간: 글에 붙은 반과 이름은 90일 뒤 자동으로 지워지고, 글을 지우면 바로 같이 지워져. 이 휴대폰에도 반과 이름이 남아서 한 번만 적으면 돼.<br>• ‘이번 글은 이름 없이 올릴래’를 고르면 이름을 보내지 않아. 이 기능이 생기기 전에 올린 글에는 이름이 없어.</div>
       <div><b>🎙️ 말씀읽기 녹음</b><br>읽은 기록과 목소리 녹음은 이 기기 브라우저 안에만 저장돼. 선생님도 볼 수 없어. ‘카톡으로 보내기’를 누르고 네가 직접 대화방을 골라야만 그 방으로 가고, 보낸 녹음은 그 방 사람들이 모두 들을 수 있어. 녹음은 말씀읽기의 ‘내 녹음’에서 하나씩 지울 수 있어.</div>
       <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
       <div><b>어디에 저장해?</b><br>나눔에 올린 글, 랭킹, 출석 체크를 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
-      <div><b>받지 않는 정보</b><br>생년월일, 전화번호, 이메일, 학교, 위치. 이름은 출석 체크를 누를 때만 받아. 출석 체크를 하지 않으면 이름 없이 닉네임만으로 쓸 수 있어.</div>
+      <div><b>받지 않는 정보</b><br>생년월일, 전화번호, 이메일, 학교, 위치. 이름은 출석 체크를 누를 때와 은혜나눔·성경통독 글을 올릴 때만 받아. 출석 체크를 하지 않고 글을 이름 없이 올리면 닉네임만으로 쓸 수 있어.</div>
       <div><b>방명록 응원은?</b><br>응원 내용(친구 닉네임, 스티커, 정해진 문구)은 링크 주소의 # 뒷부분에만 담겨. 이 부분은 웹 서버로 전송되지 않아. 링크를 보내는 카카오톡·문자 같은 메신저에는 링크가 남을 수 있으니 닉네임만 써 줘.</div>
       <div><b>얼마나 보관해?</b><br>네가 지울 때까지. 일기 하나씩, 응원 하나씩 지울 수 있고, 설정 → '모든 기록 지우기'로 한 번에 지울 수 있어. 브라우저 데이터를 지워도 사라져.</div>
       <div><b>백업 파일</b><br>설정에서 저장하는 백업 파일에는 일기가 그대로 들어 있어. 안전한 곳에 두고 다른 사람에게 보내지 마.</div>

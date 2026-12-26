@@ -641,6 +641,8 @@ html.focus-lock, html.focus-lock body { overflow: hidden; }
 .att-check { display: flex; gap: 8px; align-items: center; min-height: 34px; cursor: pointer; }
 .att-check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .att-note { border-top: 1px dashed var(--line); padding-top: 8px; }
+.who-box { border: 2px dashed var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+.post-who { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; }
 .att-link { background: none; border: 0; padding: 6px 0; color: var(--link); font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; }
 .at-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
 .at-p { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper2); color: var(--ink); font: inherit; font-size: .88rem; cursor: pointer; text-align: left; }
