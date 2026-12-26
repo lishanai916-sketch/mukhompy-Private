@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.5';
+  const VERSION = '1.7.8';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -579,6 +579,112 @@
     </div>`;
   }
 
+  /* ---------------- 오늘의 큐티 메시지 (서버 api/daily, 없으면 js/church.js 의 daily) ---------------- */
+  const QUOTE_MAX = 2000;
+  let dailyOv = {}; try { dailyOv = JSON.parse(localStorage.getItem('mh-daily') || '{}') || {}; } catch (e) { dailyOv = {}; }
+  function dailyFor(ds) { return dailyOv[ds] || (window.MH_CHURCH.daily || []).find(x => x.date === ds) || null; }
+  async function loadDaily() {
+    const res = await api('GET', '/api/daily');
+    if (!res.ok || !res.data || !res.data.days || typeof res.data.days !== 'object') return;
+    const before = JSON.stringify(dailyFor(todayStr()));
+    dailyOv = res.data.days; try { localStorage.setItem('mh-daily', JSON.stringify(dailyOv)); } catch (e) { /* 저장 공간 부족 */ }
+    if (unlocked && route().name === 'home' && JSON.stringify(dailyFor(todayStr())) !== before) render();
+  }
+  function dailyCard(m) { // 메시지가 없는 날은 카드 자체가 없다
+    if (!m) return '';
+    return `<article class="daily-card" aria-label="오늘의 큐티 메시지">
+      <div class="dc-head"><b>🌿 오늘의 큐티 메시지</b><span>${prettyDate(m.date)}</span></div>
+      ${m.verse ? `<p class="dc-verse">${esc(m.verse)}</p>` : ''}
+      ${m.ref ? `<div class="dc-ref">${esc(m.ref)}${m.ver === 'krv' ? ' <span class="muted">개역한글</span>' : ''}</div>` : ''}
+      ${m.quote ? `<blockquote class="dc-quote">${String(m.quote).split(/\n\s*\n/).map(t => `<p>${esc(t.trim())}</p>`).join('')}<cite>${[m.author, m.book ? `『${m.book}』${m.publisher ? ` (${m.publisher})` : ''}` : ''].filter(Boolean).map(esc).join(', ')}</cite></blockquote>` : ''}
+      ${m.question ? `<div class="dc-q"><b>💭 생각해 보기</b> ${esc(m.question)}</div>` : ''}
+    </article>`;
+  }
+  // 장절 읽기: '사 64:4', '이사야 64:4-5' → 개역한글 본문
+  const BOOK_ABBR = '창 출 레 민 신 수 삿 룻 삼상 삼하 왕상 왕하 대상 대하 스 느 에 욥 시 잠 전 아 사 렘 애 겔 단 호 욜 암 옵 욘 미 나 합 습 학 슥 말 마 막 눅 요 행 롬 고전 고후 갈 엡 빌 골 살전 살후 딤전 딤후 딛 몬 히 약 벧전 벧후 요일 요이 요삼 유 계'.split(' ');
+  function findRef(txt) {
+    const re = /([가-힣]+)\s*(\d+)\s*[:：]\s*(\d+)(?:\s*[-–~]\s*(\d+))?/g; let x;
+    while ((x = re.exec(String(txt || '')))) {
+      const w = x[1]; const b = BOOK_ABBR.indexOf(w) + 1 || D.BIBLE_BOOKS.findIndex(y => y[1] === w || (w === '시' && y[1] === '시편')) + 1;
+      if (b) { const v1 = Number(x[3]); const v2 = Math.max(v1, Number(x[4]) || v1); return { b, ch: Number(x[2]), v1, v2, at: x.index, end: re.lastIndex, label: `${D.BIBLE_BOOKS[b - 1][1]} ${x[2]}:${x[3]}${v2 > v1 ? '–' + v2 : ''}` }; }
+    }
+    return null;
+  }
+  async function verseText(ref) {
+    try {
+      const r = await fetch(`malsseum/books/${ref.b}.json`); if (!r.ok) return '';
+      return (await r.json()).filter(([c, v]) => c === ref.ch && v >= ref.v1 && v <= ref.v2).map(x => x[2]).join(' ');
+    } catch (e) { return ''; }
+  }
+  // 붙여 넣은 글에서 성경 구절 부분을 빼고 책 글만 남긴다
+  function pasteBody(txt) {
+    const r = findRef(txt); let t = String(txt || '').replace(/\r/g, '');
+    if (r) { const rest = t.slice(r.end).replace(/^[\s)\].,]+/, ''); t = rest.length > 10 ? rest : t.slice(0, r.at).replace(/[\s([]+$/, ''); }
+    return t.trim();
+  }
+  // 관리자: 날짜별 큐티 메시지 올리기
+  async function drawDailyEditor(box, key) {
+    const res = await api('GET', '/api/daily?all=1', null, key);
+    const days = res.ok && res.data.days ? res.data.days : {};
+    const get = ds => days[ds] || (window.MH_CHURCH.daily || []).find(x => x.date === ds);
+    const nextEmpty = () => { let d = todayStr(); while (get(d)) d = addDays(d, 1); return d; };
+    const fill = date => {
+      const cur = get(date); const last = Object.values(days).sort((a, b) => b.updatedAt - a.updatedAt)[0] || (window.MH_CHURCH.daily || [])[0] || {};
+      const m = cur || { book: last.book, author: last.author, publisher: last.publisher }; let ver = m.ver || '';
+      const coming = Object.keys(days).filter(d => d >= todayStr()).sort();
+      box.innerHTML = `<h2 class="sec-title">🌿 큐티 메시지 올리기 <small>그 날짜가 되면 홈 맨 위에 보여요</small></h2>
+        <div class="card stack">
+          ${res.ok ? '' : `<p class="small" style="margin:0">${esc(res.data.message || '불러오지 못했어요')}</p>`}
+          <label class="field">보여 줄 날짜<input class="input" type="date" id="dq-date" value="${date}"></label>
+          <label class="field">책에서 옮긴 글 붙여넣기 <span class="tiny muted">붙여 넣으면 아래 칸이 저절로 채워져요</span><textarea class="input" id="dq-paste" rows="4" placeholder="오늘 옮겨 적은 글을 통째로 붙여 넣으세요"></textarea></label>
+          <label class="field">말씀 장절<input class="input" type="text" id="dq-ref" maxlength="40" value="${esc(m.ref || '')}" placeholder="예: 사 64:4"></label>
+          <label class="field">말씀 본문 <span class="tiny muted">장절을 적으면 개역한글로 채워져요</span><textarea class="input" id="dq-verse" rows="3" maxlength="400">${esc(m.verse || '')}</textarea></label>
+          <label class="field">큐티 메시지 <span class="tiny muted" id="dq-count"></span><textarea class="input" id="dq-quote" rows="8" maxlength="${QUOTE_MAX}">${esc(m.quote || '')}</textarea></label>
+          <label class="field">생각해 보기 질문 (선택) <span class="tiny muted">책 글 말고 직접 쓴 질문</span><input class="input" type="text" id="dq-question" maxlength="200" value="${esc(m.question || '')}"></label>
+          <label class="field">책 제목<input class="input" type="text" id="dq-book" maxlength="40" value="${esc(m.book || '')}"></label>
+          <label class="field">지은이<input class="input" type="text" id="dq-author" maxlength="30" value="${esc(m.author || '')}"></label>
+          <label class="field">출판사<input class="input" type="text" id="dq-publisher" maxlength="30" value="${esc(m.publisher || '')}"></label>
+          <div class="row"><button class="btn primary" id="dq-save">💾 ${cur ? '고쳐서 저장' : '저장'}</button>${days[date] ? '<button class="btn danger small" id="dq-del">이 날 메시지 지우기</button>' : ''}</div>
+          ${coming.length ? `<div class="small"><b>올려 둔 메시지</b><div class="chips" style="margin-top:6px">${coming.map(d => `<button type="button" class="chip" data-day="${d}" aria-pressed="${d === date}">${prettyDate(d)}</button>`).join('')}</div></div>` : ''}
+        </div>`;
+      const el = id => $(id, box);
+      const count = () => { el('#dq-count').textContent = `${len(el('#dq-quote').value)}/${QUOTE_MAX}`; }; count();
+      const lookup = async () => {
+        const r = findRef(el('#dq-ref').value); if (!r) return;
+        el('#dq-ref').value = r.label; const t = await verseText(r);
+        if (t) { el('#dq-verse').value = t; ver = 'krv'; } else toast('본문을 찾지 못했어요. 장절을 확인해 주세요');
+      };
+      el('#dq-date').onchange = e => { if (e.target.value) fill(e.target.value); };
+      el('#dq-ref').onchange = lookup;
+      el('#dq-verse').oninput = () => { ver = ''; };
+      el('#dq-quote').oninput = count;
+      el('#dq-paste').oninput = () => {
+        const txt = el('#dq-paste').value; const r = findRef(txt);
+        if (r && r.label !== el('#dq-ref').value) { el('#dq-ref').value = r.label; lookup(); }
+        el('#dq-quote').value = pasteBody(txt).slice(0, QUOTE_MAX); count();
+      };
+      $$('[data-day]', box).forEach(b => b.onclick = () => fill(b.dataset.day));
+      el('#dq-save').onclick = async () => {
+        const v = id => el(id).value.trim();
+        const day = { date, ref: v('#dq-ref'), verse: v('#dq-verse'), ver, quote: v('#dq-quote'), question: v('#dq-question'), book: v('#dq-book'), author: v('#dq-author'), publisher: v('#dq-publisher') };
+        if (!day.verse && !day.quote) { toast('말씀이나 큐티 메시지를 넣어 주세요'); return; }
+        if (day.quote && !day.book) { toast('책 제목을 넣어 주세요'); return; }
+        const r = await api('POST', '/api/daily', { day }, key);
+        if (!r.ok) { toast(r.data.message || '저장하지 못했어요'); return; }
+        days[date] = r.data.day; if (date <= todayStr()) dailyOv[date] = r.data.day;
+        toast(date === todayStr() ? '저장했어요. 홈에 바로 보여요' : `저장했어요. ${prettyDate(date)}에 보여요`); fill(nextEmpty());
+      };
+      const del = el('#dq-del');
+      if (del) del.onclick = async () => {
+        if (!(await confirmBox('큐티 메시지 지우기', `${prettyDate(date)} 메시지를 지울까요?`, '지우기', true))) return;
+        const r = await api('DELETE', `/api/daily?date=${date}`, null, key);
+        if (!r.ok) { toast(r.data.message || '지우지 못했어요'); return; }
+        delete days[date]; delete dailyOv[date]; toast('지웠어요'); fill(date);
+      };
+    };
+    fill(nextEmpty());
+  }
+
   /* ---------------- 청소년부 묵상 나눔 (서버 게시판) ---------------- */
   // 올린 글만 서버에 저장된다. 개인 일기는 계속 이 기기에만 있다.
   const SHARE_MAX = 800;
@@ -762,10 +868,11 @@
   // 관리자: 공개글 + 비밀글 보기, 글 삭제. 관리자 키는 이 탭(sessionStorage)에만 잠깐 기억.
   function viewAdmin() {
     return `<div class="stack">
-      <h2 class="sec-title">🔑 관리자 · 설교·나눔 글 관리</h2>
+      <h2 class="sec-title">🔑 관리자 · 큐티 메시지·설교·나눔 글</h2>
       <p class="small muted" style="margin:0">주일 설교 고치기와 비밀글 보기는 이 화면에서만 할 수 있어요. 관리자 키는 이 브라우저 탭을 닫으면 잊혀요.</p>
       <div class="link-box"><input class="input" type="password" id="ad-key" autocomplete="off" placeholder="관리자 키"><button class="btn primary small" id="ad-go">보기</button></div>
       <div class="chips" id="ad-filter" hidden><button type="button" class="chip" data-f="all" aria-pressed="true">전체</button><button type="button" class="chip" data-f="secret" aria-pressed="false">🔒 비밀글만</button><button type="button" class="chip" data-f="public" aria-pressed="false">🌏 공개글만</button></div>
+      <div id="ad-daily" class="stack"></div>
       <div id="ad-sermon" class="stack"></div>
       <div id="ad-list" class="stack"></div>
     </div>`;
@@ -841,6 +948,7 @@
       if (!res.ok) { sessionStorage.removeItem('mh-admin'); $('#ad-list', main).innerHTML = `<p class="small center">${esc(res.data.message || '불러오지 못했어요.')}</p>`; return; }
       sessionStorage.setItem('mh-admin', key);
       posts = res.data.posts || []; $('#ad-filter', main).hidden = false; draw();
+      drawDailyEditor($('#ad-daily', main), key);
       drawSermonEditor($('#ad-sermon', main), key);
     };
     $('#ad-go', main).onclick = () => { key = $('#ad-key', main).value; if (key) load(); };
@@ -1074,6 +1182,7 @@
     const mood = te ? moodOf(te.mood) : null;
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
+      ${dailyCard(dailyFor(today))}
       ${sermonCard(sermonFor(today))}
       ${homeComic()}
       ${applyCard()}
@@ -2280,6 +2389,7 @@
   applySettings();
   render();
   if (S.timer) renderFocus(); // 카이로스 중에 앱을 다시 열면 집중 화면으로
+  loadDaily(); // 오늘의 큐티 메시지
   loadSermonOverrides(); // 관리자가 고친 설교가 있으면 받아 와서 반영
   if (!storageOk) toast('저장 공간을 쓸 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.');
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
