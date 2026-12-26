@@ -31,7 +31,7 @@ const vref = (b, c, v, e) => `${NAMES[b - 1]} ${c}:${v}${e ? '-' + e : ''}`;
 const icon = p => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 
-let tab = 'home', range = 'week', pos = ls.get('pos', { b: FIRST, c: 1 }), planM = '', planTab = 'plan', ver = ls.get('ver', 'sae');
+let tab = 'home', range = 'week', pos = ls.get('pos', { b: FIRST, c: 1 }), planM = '', planTab = 'plan', ver = ls.get('ver', 'krv');
 if (!ls.get('plan1', 0)) { pos = { b: FIRST, c: 1 }; ls.set('pos', pos); ls.set('plan1', 1); } // 읽기표가 생기면서 시작을 마태복음으로
 const IN = !!window.claude?.use; // Claude 안에서 열렸는지, 따로 올린 주소인지
 let downloads = IN ? null : { save({ filename, data }) { const a = document.createElement('a'), u = URL.createObjectURL(data); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); } };
@@ -81,7 +81,7 @@ const VIEW = {
     const days = secsByDay(), now = new Date(), today = days[dayKey(now)] || 0, k = Math.min(1, today / GOAL);
     const y = 400 - k * 205; // 읽은 만큼 해가 떠오른다
     const wk = [...Array(7)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i); return { n: '일월화수목금토'[i], s: days[dayKey(d)] || 0, now: i === now.getDay() }; });
-    return `<div id="sky"><a class="back" href="/#/read">‹ 묵상홈피</a><svg viewBox="0 0 400 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    return `<div id="sky"><a class="back" href="/#/read">‹ 묵상홈피</a>${ban ? `<span class="ban">${esc(ban)}</span>` : ''}<svg viewBox="0 0 400 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b4ee"/><stop offset=".55" stop-color="#f9c0b8"/><stop offset="1" stop-color="#ffdf9e"/></linearGradient>
 <radialGradient id="h"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient></defs>
 <path fill="url(#g)" d="M-600 0h1600v480H-600z"/><circle cx="268" cy="${y}" r="135" fill="url(#h)"/><circle cx="268" cy="${y}" r="46" fill="#ffc83f"/>
@@ -91,7 +91,7 @@ const VIEW = {
 <path fill="#3a2a6b" d="M-600 440C-200 420-60 400 60 424s190 26 340-10 300 20 600 0v90H-600z"/>
 <g fill="#241a40"><path d="M58 428v-34h34v34z"/><path d="M52 396l23-20 23 20z"/><path d="M73 360h4v20h-4zM68 365h14v4H68z"/><path fill="#ffc83f" d="M70 408h10v20H70z"/></g></svg>
 <div class="t" style="padding-top:40px"><p>오늘 말씀과 함께한 시간</p><b>${clock(today)}</b><p>${k >= 1 ? '해가 다 떠올랐어요' : today ? `${human(GOAL - today)} 더 읽으면 해가 다 떠올라요` : '10분 읽으면 해가 떠올라요'}</p></div></div>
-<div id="homeB">${homePlan()}
+<div id="homeB">${/KAKAOTALK/i.test(navigator.userAgent) ? `<div class="item"><p>카카오톡 안에서는 녹음이 안 되거나 기록이 사라질 수 있어요. 사파리나 크롬으로 열어 주세요.</p><a class="btn go" style="display:inline-grid;place-items:center;text-decoration:none;margin-top:8px" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">브라우저로 열기</a></div>` : ''}${homePlan()}
 <div class="week" aria-label="이번 주 읽은 시간">${wk.map(d => `<div class="${d.now ? 'now' : ''}">${d.n}<i style="--h:${Math.min(100, d.s / GOAL * 100)}%" title="${human(d.s)}"></i></div>`).join('')}</div></div>`;
   },
   plan() {
@@ -370,6 +370,10 @@ $('pick').addEventListener('change', async e => {
 });
 
 /* 카톡으로 보내기: 휴대폰의 공유 창을 연다. 녹음마다 본인이 눌러야만 나간다 */
+// 반별 링크: /malsseum?ban=m2b 처럼 연다. m1~h3(중1~고3), 뒤에 b(남)·g(여)는 선택. 그 밖의 글자는 반 이름 그대로 쓴다
+const banName = v => { const m = /^([mh])([1-3])([bg]?)$/.exec(v); return m ? `${m[1] === 'm' ? '중' : '고'}${m[2]}${m[3] === 'b' ? ' 남' : m[3] === 'g' ? ' 여' : ''}` : v.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 12); };
+{ const v = new URLSearchParams(location.search).get('ban'); if (v) ls.set('ban', banName(v)); }
+const ban = ls.get('ban', '');
 let sending = null, fresh = null; // fresh: 방금 끝낸 녹음
 const canSend = !IN && !!navigator.canShare;
 function offerSend() { const id = fresh; fresh = null; if (id && canSend) return prepSend(id, 1); }
@@ -391,10 +395,12 @@ async function prepSend(id, now) {
   const wav = b.type === 'audio/wav', mp3 = /mpeg|mp3/.test(b.type), ext = wav ? 'wav' : mp3 ? 'mp3' : 'm4a', name = `${recName(x)}.${ext}`;
   const file = (wav ? ['audio/wav'] : mp3 ? ['audio/mpeg'] : ['audio/x-m4a', 'audio/mp4']).map(type => new File([b], name, { type })).find(f => navigator.canShare({ files: [f] }));
   sending = file || null;
-  sheet(file ? `<h2>${now ? '녹음을 저장했어요' : recName(x)}</h2><p>${now ? recName(x) + '을 카톡방에 보낼까요? ' : ''}아래 버튼을 누르고 카카오톡과 대화방을 고르면 녹음 파일이 전송돼요. 보낸 녹음은 그 방에 있는 사람이 모두 들을 수 있어요.</p><button class="big" data-a="sendNow">카톡으로 보내기</button>${now ? '<button class="btn" data-a="close">보내지 않기</button>' : ''}` : `<h2>이 브라우저에서는 바로 보낼 수 없어요</h2><p>파일로 저장한 뒤 카카오톡 대화방에서 파일로 보내 주세요.</p><button class="btn go" data-a="file" data-id="${esc(id)}">파일로 저장</button>`);
+  sheet(file ? `<h2>${now ? '녹음을 저장했어요' : recName(x)}</h2><p>${now ? recName(x) + '을 카톡방에 보낼까요? ' : ''}아래 버튼을 누르고 카카오톡과 대화방을 고르면 녹음 파일이 전송돼요. 보낸 녹음은 그 방에 있는 사람이 모두 들을 수 있어요.</p><label class="dim sm" for="who" style="display:block;margin-bottom:6px">${ban ? `이름을 적으면 파일 이름 앞에 ‘${esc(ban)}’과 함께 붙어요.` : '반과 이름을 적으면 파일 이름 앞에 붙어요.'} 안 적어도 되고, 이 기기에만 기억해요.</label><input id="who" maxlength="20" autocomplete="off" placeholder="${ban ? '예: 은혜' : '예: 중2 은혜'}" value="${esc(ls.get('who', ''))}" style="width:100%;min-height:48px;padding:0 14px;margin-bottom:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px"><button class="big" data-a="sendNow">카톡으로 보내기</button>${now ? '<button class="btn" data-a="close">보내지 않기</button>' : ''}` : `<h2>이 브라우저에서는 바로 보낼 수 없어요</h2><p>파일로 저장한 뒤 카카오톡 대화방에서 파일로 보내 주세요.</p><button class="btn go" data-a="file" data-id="${esc(id)}">파일로 저장</button>`);
 }
 async function sendNow() {
-  try { await navigator.share({ files: [sending] }); closeSheet(); } catch (e) { if (e.name !== 'AbortError') toast('보내지 못했어요. 파일로 저장한 뒤 카카오톡에서 보내 주세요.'); }
+  const who = $('who').value.replace(/[\\/:*?"<>|]/g, ' ').trim(); ls.set('who', who);
+  const by = [ban, who].filter(Boolean).join(' '), file = by ? new File([sending], `${by} ${sending.name}`, { type: sending.type }) : sending;
+  try { await navigator.share({ files: [file] }); closeSheet(); } catch (e) { if (e.name !== 'AbortError') toast('보내지 못했어요. 파일로 저장한 뒤 카카오톡에서 보내 주세요.'); }
 }
 
 /* 구절 카드 */
