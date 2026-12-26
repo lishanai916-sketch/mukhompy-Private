@@ -603,7 +603,7 @@
         <a class="btn small primary" href="#/share?s=${s.date}" style="align-self:flex-start">📝 이 말씀으로 은혜나눔 하기</a></div>` : ''}
       ${s.card ? `<div class="card yellow small">✅ <b>이번 주 실천 카드</b><br>${esc(s.card)}</div>` : ''}
       <h3 class="sermon-h">시리즈 설교</h3>
-      <div class="chips">${(SM.sermons || []).map(x => `<a class="chip" href="#/sermon?d=${x.date}" aria-pressed="${x.date === s.date}">${esc(x.week.replace('대림절 ', ''))} · ${esc(x.title)}</a>`).join('')}</div>
+      <div class="chips">${(SM.sermons || []).slice().sort((a, b) => b.date.localeCompare(a.date)).map(x => `<a class="chip" href="#/sermon?d=${x.date}" aria-pressed="${x.date === s.date}">${esc(x.week.replace('대림절 ', ''))} · ${esc(x.title)}</a>`).join('')}</div>
     </div>`;
   }
 
