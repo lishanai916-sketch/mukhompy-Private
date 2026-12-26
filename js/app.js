@@ -900,14 +900,14 @@
       <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="att-n" maxlength="12" autocomplete="off" value="${esc((a && a.n) || '')}"></label>
       <label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label>
       <div class="att-note tiny">반, 이름, 온 날짜와 시각, 성경 읽기 표시가 청소년부 서버에 90일 동안 저장되고 <b>담당 선생님만</b> 볼 수 있어. 안 해도 홈피는 그대로 쓸 수 있어. <a href="#/privacy">자세히</a>
-        <label class="att-check"><input type="checkbox" id="att-ok"> 읽었고 동의해. 만 14세 미만이면 보호자도 동의하셨어.</label></div>
+        <label class="att-check"><input type="checkbox" id="att-ok"> 읽었어. 내 출석을 남길게.</label></div>
       <button class="btn primary block" id="att-go">오늘 왔어요</button>${a ? '<button class="att-link" id="att-back">취소</button>' : ''}</div>`;
     $$('[data-att-c]', box).forEach(b => b.onclick = () => { cls = b.dataset.attC; $$('[data-att-c]', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     $('#att-go', box).onclick = e => {
       const n = $('#att-n', box).value.trim();
       if (!cls) { toast('반을 골라 줘'); return; }
       if (!n) { toast('이름을 적어 줘'); $('#att-n', box).focus(); return; }
-      if (!$('#att-ok', box).checked) { toast('안내를 읽고 동의에 체크해 줘'); return; }
+      if (!$('#att-ok', box).checked) { toast('안내를 읽고 체크해 줘'); return; }
       sendAttend(box, cls, n, $('#att-r', box).checked, e.currentTarget);
     };
     const back = $('#att-back', box); if (back) back.onclick = () => drawAttend(box);
@@ -941,7 +941,7 @@
       return `<details class="card att-roster" ${v.classes.length ? '' : 'open'}><summary><b>📋 명단 ${v.classes.length ? '고치기' : '넣기'}</b></summary><div class="stack">
         <p class="small" style="margin:0">한 줄에 한 반씩, 반 이름 뒤에 <b>:</b> 를 넣고 이름을 쉼표로 나눠 적어 주세요. 저장하면 아이들 홈에 출석 체크가 나타나요.</p>
         <textarea class="input" id="at-roster" rows="7" placeholder="중2 남: 홍길동, 김철수&#10;중2 여: 김영희">${esc(txt)}</textarea>
-        <p class="tiny muted" style="margin:0">아이들에게는 <b>반 이름만</b> 보이고 명단은 보이지 않아요. 그래서 반 이름에 선생님이나 아이 이름은 쓰지 마세요. 만 14세 미만은 보호자 동의를 받은 아이만 넣어 주세요. 명단에서 뺀 아이의 지난 출석은 더 보이지 않아요.</p>
+        <p class="tiny muted" style="margin:0">아이들에게는 <b>반 이름만</b> 보이고 명단은 보이지 않아요. 그래서 반 이름에 선생님이나 아이 이름은 쓰지 마세요. 본인이나 보호자가 원하지 않는 아이는 빼 주세요. 명단에서 뺀 아이의 지난 출석은 더 보이지 않아요.</p>
         <div class="row"><button class="btn primary" id="at-save">💾 명단 저장</button><button class="btn danger small" id="at-wipe">명단과 출석 모두 지우기</button></div></div></details>`;
     };
     const dayHtml = () => v.classes.map(c => {
@@ -2508,7 +2508,7 @@
     return `<div class="stack small">
       <h2 class="sec-title">개인정보 안내</h2>
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글, 네가 참여를 누른 <b>🏆 랭킹</b>, <b>🙋 출석 체크</b>만 청소년부 서버에 저장돼.</div>
-      <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 만 14세 미만은 보호자가 동의한 다음에 눌러 줘. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
+      <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
       <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·오늘 말씀 장절과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
       <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>

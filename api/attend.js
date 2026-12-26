@@ -132,7 +132,7 @@ async function checkIn(req, res, b) {
   if (!roster.classes.length) return send(res, 409, { error: 'closed', message: '아직 출석 체크를 열지 않았어.' });
   const cls = clip(b.cls, LIM.cls); const name = clip(b.name, LIM.name);
   if (!name || !roster.classes.some(c => c.n === cls)) return send(res, 400, { error: 'empty', message: '반을 고르고 이름을 적어 줘.' });
-  if (b.agree !== true) return send(res, 400, { error: 'agree', message: '안내를 읽고 동의해 줘.' });
+  if (b.agree !== true) return send(res, 400, { error: 'agree', message: '안내를 읽고 체크해 줘.' });
   const date = kstToday(); const read = b.read === true;
   const p = findPerson(roster, cls, name);
   const key = p ? dayKey(date) : xKey(date);
