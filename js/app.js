@@ -1336,6 +1336,7 @@
       ${dailyCard(dailyFor(today))}
       ${sermonCard(sermonFor(today))}
       ${malsseumCard()}
+      ${homeComic()}
       ${applyCard()}
       <div class="m-only card">${miniCalHtml()}</div>
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>

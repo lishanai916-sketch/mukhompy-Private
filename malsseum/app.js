@@ -378,7 +378,8 @@ $('pick').addEventListener('change', async e => {
 
 /* 카톡으로 보내기: 휴대폰의 공유 창을 연다. 녹음마다 본인이 눌러야만 나간다 */
 // 반별 링크: /malsseum?ban=m2b 처럼 연다. m1~h3(중1~고3), 뒤에 b(남)·g(여)는 선택. 그 밖의 글자는 반 이름 그대로 쓴다
-const banName = v => { const m = /^([mh])([1-3])([bg]?)$/.exec(v); return m ? `${m[1] === 'm' ? '중' : '고'}${m[2]}${m[3] === 'b' ? ' 남' : m[3] === 'g' ? ' 여' : ''}` : v.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 12); };
+const BANS = { m23g: '중2·3 여', m3ba: '중3 남 A', m3bb: '중3 남 B', h23b: '고2·3 남', h23g: '고2·3 여' }; // 합반과 A·B반. 출석 명단의 반 이름과 글자가 같아야 한다
+const banName = v => { if (BANS[v]) return BANS[v]; const m = /^([mh])([1-3])([bg]?)$/.exec(v); return m ? `${m[1] === 'm' ? '중' : '고'}${m[2]}${m[3] === 'b' ? ' 남' : m[3] === 'g' ? ' 여' : ''}` : v.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 12); };
 { const v = new URLSearchParams(location.search).get('ban'); if (v) ls.set('ban', banName(v)); }
 const ban = ls.get('ban', '');
 let sending = null, fresh = null; // fresh: 방금 끝낸 녹음
