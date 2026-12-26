@@ -109,6 +109,8 @@ module.exports = async function handler(req, res) {
         text,
         vis: b.vis === 'secret' ? 'secret' : 'public'
       };
+      // 은혜나눔: 어느 주일 설교를 다시 생각한 글인지
+      if (b.kind !== 'read' && /^20\d{2}-\d{2}-\d{2}$/.test(String(b.sermon || ''))) post.sermon = b.sermon;
       // 성경통독 인증 글: 읽은 책·장
       if (b.kind === 'read' && b.read && /^[1-3a-z]{3}$/.test(String(b.read.b || ''))) {
         const f = Math.max(1, Math.min(150, parseInt(b.read.from, 10) || 1));

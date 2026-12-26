@@ -648,3 +648,7 @@ html.focus-lock, html.focus-lock body { overflow: hidden; }
 .at-week { width: 100%; border-collapse: collapse; font-size: .82rem; text-align: center; }
 .at-week th, .at-week td { padding: 5px 3px; border-bottom: 1px solid var(--line); }
 .at-week th:first-child, .at-week td:first-child { text-align: left; white-space: nowrap; }
+/* 은혜나눔: 주일 설교와 잇기 */
+.sh-q { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; cursor: pointer; line-height: 1.5; }
+.share-sermon .btn, .share-sermon summary { min-height: 40px; }
+.share-sermon summary { display: list-item; padding: 8px 0; cursor: pointer; }

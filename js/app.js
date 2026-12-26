@@ -553,7 +553,7 @@
       <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"${p.join ? ' class="join"' : ''}>${comicImg(c, p, p.alt, i > 1)}</button>`).join('')}</div>
       ${(c.pages || []).length ? `<div class="row small"><span>원본으로 보기</span>${c.pages.map((p, i) => `<button type="button" class="btn small" data-page="${i}">${i + 1}쪽</button>`).join('')}</div>` : ''}
       ${s ? `<a class="btn small" href="#/sermon?d=${s.date}" style="align-self:flex-start">${sermonLabel(s)}</a>` : ''}
-      <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a>
+      <a class="btn small primary" href="#/share?s=${c.date}" style="align-self:flex-start">📝 이 말씀으로 은혜나눔 하기</a>
     </div>`;
   }
   function mountComic(main, r) {
@@ -585,7 +585,7 @@
       <div class="sermon-body">${body}</div>
       ${(s.words || []).length ? `<details class="card paper small"><summary><b>원어 포인트</b></summary><ul style="margin:6px 0 0;padding-left:18px">${s.words.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
       ${(s.questions || []).length ? `<div class="card mint stack"><b>💬 나눔 질문</b><ol style="margin:0;padding-left:18px">${s.questions.map(q => `<li class="small">${esc(q)}</li>`).join('')}</ol>
-        <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a></div>` : ''}
+        <a class="btn small primary" href="#/share?s=${s.date}" style="align-self:flex-start">📝 이 말씀으로 은혜나눔 하기</a></div>` : ''}
       ${s.card ? `<div class="card yellow small">✅ <b>이번 주 실천 카드</b><br>${esc(s.card)}</div>` : ''}
       <h3 class="sermon-h">시리즈 설교</h3>
       <div class="chips">${(SM.sermons || []).map(x => `<a class="chip" href="#/sermon?d=${x.date}" aria-pressed="${x.date === s.date}">${esc(x.week.replace('대림절 ', ''))} · ${esc(x.title)}</a>`).join('')}</div>
@@ -721,7 +721,7 @@
     const fig = p.mbti && D.MBTI_FIGURES[p.mbti];
     return `<article class="post ${p.vis === 'secret' ? 'secret' : ''}">
       <div class="post-head"><span class="post-av" aria-hidden="true">${avatarHtml(p.avatar, 36)}</span>
-        <div><b>${esc(p.nick)}</b>${fig ? ` <span class="tiny muted">${esc(fig.name)} 타입</span>` : ''}<div class="tiny muted">${timeAgo(Number(p.at) || 0)}${p.ref && p.kind !== 'read' ? ' · 📖 ' + esc(p.ref) : ''}</div></div>
+        <div><b>${esc(p.nick)}</b>${fig ? ` <span class="tiny muted">${esc(fig.name)} 타입</span>` : ''}<div class="tiny muted">${timeAgo(Number(p.at) || 0)}${p.ref && p.kind !== 'read' && !(opts.here && p.sermon) ? ' · 📖 ' + esc(p.ref) : ''}</div>${p.sermon && !opts.here && sermonOf(p.sermon) ? `<a class="tiny" href="#/share?s=${p.sermon}">🕯️ ${esc(sermonOf(p.sermon).title)}</a>` : ''}</div>
         ${p.vis === 'secret' ? '<span class="pill secret-pill">🔒 비밀글</span>' : ''}${opts.mine ? '<span class="pill">내 글</span>' : ''}</div>
       ${p.kind === 'read' && p.read ? `<div class="read-badge">📚 <a href="${bibleUrl(p.read.b, p.read.from)}" target="_blank" rel="noopener">${esc(readLabel(p.read))}</a> 통독 완료!</div>` : ''}
       ${p.text ? `<div class="post-text">${esc(p.text)}</div>` : ''}
@@ -739,7 +739,33 @@
     return clip(parts.join('\n'), SHARE_MAX);
   }
   const BOOK = {}; D.BIBLE_BOOKS.forEach(([c, n, k]) => { BOOK[c] = { n, k }; });
-  let shareKind = 'qt', shareFilter = 'all';
+  let shareKind = 'qt', shareFilter = 'all', shDraft = '';
+  /* 은혜나눔: 주일 설교를 다시 생각하고 나누는 자리. 글에 sermon(설교 날짜)이 붙어 설교별로 모인다.
+   * 묵상 일기에서 넘어온 글(#/share?from=날짜)과 예전 글에는 설교가 붙지 않는다 */
+  const sermonsSoFar = () => (SM.sermons || []).filter(x => x.date <= todayStr()).sort((a, b) => b.date.localeCompare(a.date));
+  const sermonOf = d => (SM.sermons || []).find(x => x.date === d);
+  const shareSermon = r => shareKind !== 'qt' || r.params.get('from') ? null : sermonsSoFar().find(x => x.date === r.params.get('s')) || sermonsSoFar()[0] || null;
+  function shareSermonCard(s) {
+    const list = sermonsSoFar();
+    return `<div class="card yellow stack share-sermon">
+      ${list.length > 1 ? `<label class="field small">어느 주일 말씀을 다시 생각해 볼까?<select class="input" id="sh-sermon">${list.map((x, i) => `<option value="${x.date}" data-label="${esc(`${prettyDate(x.date)} ${x.title}`)}" ${x === s ? 'selected' : ''}>${esc(`${prettyDate(x.date)} ${x.title}`)}</option>`).join('')}</select></label>` : ''}
+      <div><div class="sermon-title">${esc(s.title)}</div><div class="small">📖 ${esc(s.passage || '')}</div></div>
+      ${s.key ? `<div class="sermon-key">${esc(s.key)}</div>` : ''}
+      <details class="small" id="sh-pass"><summary><b>본문 말씀 펴 보기</b></summary><div class="stack" style="margin-top:6px"><p class="tiny muted" style="margin:0">불러오는 중…</p></div></details>
+      <div class="row"><a class="btn small" href="#/sermon?d=${s.date}">🕯️ 설교 다시 보기</a>${comicsSoFar().some(c => c.date === s.date) ? `<a class="btn small" href="#/comic?d=${s.date}">💬 만화 보기</a>` : ''}</div>
+    </div>
+    ${(s.questions || []).length ? `<div class="card mint stack small"><span><b>💬 나눔 질문</b> <span class="tiny">누르면 아래 글에 질문이 들어가</span></span>${s.questions.map((q, i) => `<button type="button" class="sh-q" data-shq="${i}">${esc(q)}</button>`).join('')}</div>` : ''}`;
+  }
+  // '이사야 40:1–2, 27–31' → 개역한글 [절, 글] 목록
+  async function passageVerses(txt) {
+    const ref = findRef(txt); if (!ref) return [];
+    const more = String(txt).slice(ref.end).match(/^(?:\s*,\s*\d+(?:\s*[-–~]\s*\d+)?(?!\s*[:：\d]))+/);
+    const spans = [[ref.v1, ref.v2]].concat(more ? more[0].split(',').slice(1).map(x => { const m = x.match(/\d+/g).map(Number); return [m[0], m[1] || m[0]]; }) : []);
+    try {
+      const res = await fetch(`malsseum/books/${ref.b}.json`); if (!res.ok) return [];
+      return (await res.json()).filter(([c, v]) => c === ref.ch && spans.some(([a, z]) => v >= a && v <= z)).map(x => [x[1], x[2]]);
+    } catch (e) { return []; }
+  }
   function readLabel(rd) { const b = BOOK[rd.b]; return `${b ? b.n : rd.n} ${rd.from}${rd.to > rd.from ? '–' + rd.to : ''}장`; }
   function readTotal() { // 여기서 인증한 장 + 말씀읽기(/malsseum)에서 체크한 장, 겹치면 한 번만
     let ext = {}; try { ext = JSON.parse(localStorage.getItem('malsseum:read') || '{}') || {}; } catch (e) { ext = {}; }
@@ -776,7 +802,8 @@
   function viewShare(r) {
     const from = r.params.get('from');
     const e = S.entries[from] || S.entries[todayStr()];
-    const plan = planFor(todayStr());
+    const plan = planFor(from && e ? e.date : todayStr());
+    const sm = shareSermon(r);
     return `<div class="stack">
       <h2 class="sec-title">${shareKind === 'read' ? '📚 성경통독' : '📝 은혜나눔'} 게시판</h2>
       <div class="chips kind-pick" role="tablist">
@@ -784,7 +811,7 @@
         <a class="chip" href="#/read" aria-pressed="${shareKind === 'read'}">📚 성경통독 인증</a>
       </div>
       ${shareKind === 'read' ? malsseumCard() : ''}
-      ${shareKind === 'qt'
+      ${sm ? shareSermonCard(sm) : shareKind === 'qt'
         ? `<div class="card paper small">오늘 말씀 <b>${esc(plan.ref)}</b> · ${esc(plan.title)}<br>묵상을 올리고 친구들의 나눔을 읽어 봐. <b>공개글</b>은 청소년부 친구들 모두에게, <b>비밀글</b>은 선생님(관리자)에게만 보여.</div>`
         : (() => { const nx = nextRead(); const tot = readTotal(); return `<div class="card mint small stack"><span>📚 <b>성경통독</b> · 오늘 읽은 범위를 올리고 친구들과 서로 응원해. ‘이어 읽기’를 누르면 성경 앱(YouVersion)에서 그 장이 열려. 읽고 돌아와서 인증해 줘.</span>
           <span>내 통독 진도 <b>${tot}</b> / 1189장 (${(tot / 11.89).toFixed(1)}%)</span><div class="read-bar"><span style="width:${Math.min(100, tot / 11.89)}%"></span></div>
@@ -795,9 +822,10 @@
           <label class="field">시작 장<input class="input" type="number" inputmode="numeric" id="rd-from" min="1" value="${nx.ch}"></label>
           <label class="field">끝 장<input class="input" type="number" inputmode="numeric" id="rd-to" min="1" value="${nx.to || nx.ch}"></label>
         </div>`; })() : ''}
-        <label class="field">${shareKind === 'read' ? '한 줄 느낀 점 (선택)' : '오늘의 묵상 나눔'} <span class="tiny muted" id="sh-count">0/${SHARE_MAX}</span>
-          <textarea class="input" id="sh-text" rows="${shareKind === 'read' ? 3 : 6}" maxlength="${SHARE_MAX}" placeholder="${shareKind === 'read' ? '읽으면서 마음에 남은 장면이나 구절을 적어 줘.' : '오늘 말씀에서 받은 마음, 다짐, 기도 제목을 나눠 줘.'}">${esc(shareKind === 'qt' && from && e ? entryToText(e) : '')}</textarea></label>
-        ${shareKind === 'qt' && e ? `<button type="button" class="btn ghost small" id="sh-import">📖 ${e.date === todayStr() ? '오늘' : prettyDate(e.date)} 묵상 일기에서 가져오기</button>` : ''}
+        <label class="field">${shareKind === 'read' ? '한 줄 느낀 점 (선택)' : sm ? '말씀을 다시 생각하며' : '오늘의 묵상 나눔'} <span class="tiny muted" id="sh-count">0/${SHARE_MAX}</span>
+          <textarea class="input" id="sh-text" rows="${shareKind === 'read' ? 3 : 6}" maxlength="${SHARE_MAX}" placeholder="${shareKind === 'read' ? '읽으면서 마음에 남은 장면이나 구절을 적어 줘.' : sm ? '설교에서 마음에 남은 말씀, 이번 주에 살아 볼 일, 기도 제목을 나눠 줘.' : '오늘 말씀에서 받은 마음, 다짐, 기도 제목을 나눠 줘.'}">${esc(shareKind === 'qt' && from && e ? entryToText(e) : sm ? shDraft : '')}</textarea></label>
+        ${sm && e ? `<a class="small" href="#/share?from=${e.date}">매일 묵상 일기를 올리려면 여기 →</a>` : ''}
+        ${shareKind === 'qt' && !sm && e ? `<button type="button" class="btn ghost small" id="sh-import">📖 ${e.date === todayStr() ? '오늘' : prettyDate(e.date)} 묵상 일기에서 가져오기</button>` : ''}
         <div class="field small" style="margin-top:8px">누구에게 보여 줄까?</div>
         <div class="vis-pick" role="radiogroup" aria-label="공개 범위">
           <button type="button" class="chip" role="radio" data-vis="public" aria-checked="true" aria-pressed="true">🌏 공개글<br><span class="tiny">청소년부 친구들과 나눔</span></button>
@@ -806,7 +834,8 @@
         <p class="tiny muted" style="margin:8px 0">올린 글은 청소년부 게시판 서버에 저장돼. 실명·학교·연락처 같은 개인정보는 쓰지 마. 지우고 싶으면 선생님께 말해 줘.</p>
         <button class="btn primary block" id="sh-post">올리기</button>
       </div>
-      <h2 class="sec-title">친구들의 나눔</h2>
+      ${sm ? `<h2 class="sec-title">이 말씀의 나눔 <small id="sh-n"></small></h2><div id="sh-here" class="stack"><p class="small muted center">불러오는 중…</p></div>` : ''}
+      <h2 class="sec-title">${sm ? '그 밖의 나눔' : '친구들의 나눔'}</h2>
       <div class="chips"><button type="button" class="chip" data-sf="all" aria-pressed="${shareFilter === 'all'}">전체</button><button type="button" class="chip" data-sf="qt" aria-pressed="${shareFilter === 'qt'}">✍️ 묵상</button><button type="button" class="chip" data-sf="read" aria-pressed="${shareFilter === 'read'}">📚 통독</button></div>
       <div id="sh-read-sum" class="tiny muted"></div>
       <div id="sh-mine"></div>
@@ -816,7 +845,19 @@
   function mountShare(main, r) {
     const ta = $('#sh-text', main);
     const cnt = () => { $('#sh-count', main).textContent = `${len(ta.value)}/${SHARE_MAX}`; };
-    ta.oninput = cnt; cnt();
+    const sm = shareSermon(r);
+    ta.oninput = () => { cnt(); if (sm) shDraft = ta.value; }; cnt();
+    const pick = $('#sh-sermon', main); if (pick) pick.onchange = () => go('#/share?s=' + pick.value);
+    $$('[data-shq]', main).forEach(b => b.onclick = () => {
+      const q = `Q. ${sm.questions[Number(b.dataset.shq)]}\n`;
+      if (!ta.value.includes(q.trim())) ta.value = clip((ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n\n' : '') + q, SHARE_MAX);
+      cnt(); shDraft = ta.value; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+    const pass = $('#sh-pass', main); if (pass) pass.ontoggle = async () => {
+      if (!pass.open || pass.dataset.done) return;
+      const vs = await passageVerses(sm.passage); if (vs.length) pass.dataset.done = '1';
+      $('div', pass).innerHTML = vs.length ? vs.map(([v, t]) => `<p class="sermon-p" style="margin:0"><sup>${v}</sup> ${esc(t)}</p>`).join('') + '<span class="tiny muted">성경전서 개역한글판, 대한성서공회</span>' : '<p class="tiny muted" style="margin:0">본문을 불러오지 못했어. ‘설교 다시 보기’에서 확인해 줘.</p>';
+    };
     const from = r.params.get('from');
     const e = S.entries[from] || S.entries[todayStr()];
     const imp = $('#sh-import', main); if (imp) imp.onclick = () => { ta.value = entryToText(e); cnt(); };
@@ -844,12 +885,18 @@
       const box = $('#sh-list', main); if (!box) return;
       if (!res.ok) { box.innerHTML = `<p class="small muted center">${esc(res.data.message || '게시판을 불러오지 못했어.')}</p>`; return; }
       const all = res.data.posts || [];
-      const posts = all.filter(p => shareFilter === 'all' || (shareFilter === 'read' ? p.kind === 'read' : p.kind !== 'read'));
+      if (sm) {
+        const here = all.filter(p => p.sermon === sm.date);
+        $('#sh-n', main).textContent = here.length ? `${here.length}개` : '';
+        $('#sh-here', main).innerHTML = here.length ? here.map(p => postHtml(p, { mine: myIds.has(p.id), here: true })).join('') : '<p class="small muted center">아직 올라온 글이 없어. 첫 번째로 나눠 볼래? 🌱</p>';
+        $$('#sh-sermon option', main).forEach(o => { const n = all.filter(p => p.sermon === o.value).length; o.textContent = o.dataset.label + (n ? ` (나눔 ${n})` : ''); });
+      }
+      const posts = all.filter(p => !(sm && p.sermon === sm.date)).filter(p => shareFilter === 'all' || (shareFilter === 'read' ? p.kind === 'read' : p.kind !== 'read'));
       const wk = addDays(todayStr(), -6);
       const readers = all.filter(p => p.kind === 'read' && p.read && new Date(Number(p.at)).toISOString().slice(0, 10) >= wk);
       const chs = readers.reduce((a, p) => a + (p.read.to - p.read.from + 1), 0);
       const sum = $('#sh-read-sum', main); if (sum) sum.textContent = chs ? `📚 이번 주 청소년부가 함께 읽은 성경: ${chs}장 (인증 ${readers.length}번)` : '';
-      box.innerHTML = posts.length ? posts.map(p => postHtml(p, { mine: myIds.has(p.id) })).join('') : '<p class="small muted center">아직 올라온 글이 없어. 첫 번째로 올려 볼래? 🌱</p>';
+      box.innerHTML = posts.length ? posts.map(p => postHtml(p, { mine: myIds.has(p.id) })).join('') : `<p class="small muted center">${sm ? '아직 다른 글이 없어.' : '아직 올라온 글이 없어. 첫 번째로 올려 볼래? 🌱'}</p>`;
     };
     load();
     const askCode = () => new Promise(resolve => {
@@ -881,14 +928,14 @@
       const p = S.profile;
       const res = await api('POST', '/api/posts', read
         ? { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, kind: 'read', read, ref: readLabel(read), text, vis }
-        : { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, ref: planFor(todayStr()).ref, text, vis });
+        : { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, ref: sm ? sm.passage : planFor(from && e ? e.date : todayStr()).ref, sermon: sm ? sm.date : undefined, text, vis });
       btn.disabled = false; btn.textContent = '올리기';
       if (!res.ok) {
         if (res.data.error === 'code') { S.joined.code = null; save(); }
         toast(res.data.message || '올리지 못했어. 잠시 뒤에 다시 해 줘.'); return;
       }
       S.myPosts.unshift(res.data.post); S.myPosts = S.myPosts.slice(0, 100); myIds.add(res.data.post.id); save();
-      ta.value = ''; cnt();
+      ta.value = ''; shDraft = ''; cnt();
       if (read) { markRead(read.b, read.from, read.to); save(); toast(`📚 ${readLabel(read)} 통독 인증 완료!`); render(); return; }
       toast(vis === 'secret' ? '🔒 선생님께만 보냈어' : '🌏 친구들과 나눴어!');
       mySecrets(); load();
@@ -2542,7 +2589,7 @@
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글, 네가 참여를 누른 <b>🏆 랭킹</b>, <b>🙋 출석 체크</b>만 청소년부 서버에 저장돼.</div>
       <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
-      <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·오늘 말씀 장절과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
+      <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·말씀 장절(설교 나눔이면 설교 날짜도)과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
       <div><b>🎙️ 말씀읽기 녹음</b><br>읽은 기록과 목소리 녹음은 이 기기 브라우저 안에만 저장돼. 선생님도 볼 수 없어. ‘카톡으로 보내기’를 누르고 네가 직접 대화방을 골라야만 그 방으로 가고, 보낸 녹음은 그 방 사람들이 모두 들을 수 있어. 녹음은 말씀읽기의 ‘내 녹음’에서 하나씩 지울 수 있어.</div>
       <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
       <div><b>어디에 저장해?</b><br>나눔에 올린 글, 랭킹, 출석 체크를 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
