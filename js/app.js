@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.8.2';
+  const VERSION = '1.8.3';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -68,11 +68,19 @@
     const n = diffDays(planStart(), dateStr);
     return ((n % D.PLAN.length) + D.PLAN.length) % D.PLAN.length;
   }
-  function planByDay(day) { const i = ((day - 1) % D.PLAN.length + D.PLAN.length) % D.PLAN.length; return Object.assign({ day: i + 1, url: `${D.PLAN_URL}/day/${i + 1}` }, D.PLAN[i]); }
+  function planByDay(day) { const i = ((day - 1) % D.PLAN.length + D.PLAN.length) % D.PLAN.length; return Object.assign({ day: i + 1 }, D.PLAN[i]); }
   function planFor(dateStr) { return planByDay(planIndex(dateStr) + 1); }
   function bibleUrl(book, ch) {
     // YouVersion(bible.com) 새번역(142, RNKSV). 휴대폰에 성경 앱이 있으면 앱으로 열려
     return `https://www.bible.com/ko/bible/142/${encodeURIComponent(String(book).toUpperCase())}.${encodeURIComponent(ch)}.RNKSV`;
+  }
+  // '막 10:13-16; 요 1:14' 같은 장절을 새번역 장 링크로
+  const REF_CODE = { 창: 'GEN', 시: 'PSA', 사: 'ISA', 렘: 'JER', 습: 'ZEP', 말: 'MAL', 마: 'MAT', 막: 'MRK', 눅: 'LUK', 요: 'JHN', 롬: 'ROM', 고후: '2CO', 엡: 'EPH', 빌: 'PHP', 딤후: '2TI', 벧전: '1PE', 계: 'REV' };
+  function refLinks(ref) {
+    return String(ref || '').split(/;\s*/).map(r => {
+      const m = r.match(/^(\S+)\s+(\d+)/); const code = m && REF_CODE[m[1]];
+      return code ? `<a href="${bibleUrl(code, m[2])}" target="_blank" rel="noopener">${esc(r)} ↗</a>` : esc(r);
+    }).join(' · ');
   }
   const FIG_NAME = {}; Object.values(D.MBTI_FIGURES).forEach(f => { FIG_NAME[f.avatar] = f.name; });
   // 성경인물 캐릭터 그림 (img/chars/키.webp). 예전 캐릭터 키는 비슷한 인물로 바꿔서 보여 줌
@@ -439,7 +447,7 @@
         <main class="main" id="main">${S.sample ? `<div class="card pink small" style="margin-bottom:10px">지금은 <b>샘플 데이터</b>로 둘러보는 중이야. <button class="btn small" data-clear-sample>샘플 지우고 시작</button></div>` : ''}${inner}</main>
       </div>
     </div>
-    <p class="footer-note">🔒 일기는 이 기기에만, 나눔 글과 출석 체크만 청소년부 서버에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>말씀: YouVersion '${D.PLAN_NAME}' 플랜 링크 · 폰트: 갈무리(OFL)</p>`;
+    <p class="footer-note">🔒 일기는 이 기기에만, 나눔 글과 출석 체크만 청소년부 서버에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>함께 읽기: YouVersion '${esc(D.TOGETHER_NAME)}' · 폰트: 갈무리(OFL)</p>`;
   }
   function mountShell() {
     $$('[data-share-hompy]').forEach(b => { b.onclick = shareHompy; });
@@ -1390,11 +1398,11 @@
       <div class="wc-head"><span>📖 '${esc(D.PLAN_NAME)}' ${p.day}/${D.PLAN.length}일째</span><span>${prettyDate(dateStr)}</span></div>
       <div class="wc-body">
         <div class="wc-title">${esc(p.title)}</div>
-        <div class="wc-ref">📜 ${esc(p.ref)}</div>
-        <a class="btn small" href="${p.url}" target="_blank" rel="noopener">YouVersion에서 ${p.day}일째 말씀·묵상 읽기 ↗</a>
+        <div class="wc-ref">📜 ${refLinks(p.ref)}</div>
         <div class="wc-key">${esc(p.key)}</div>
         ${compact ? '' : `<div class="wc-note">${esc(p.note)}</div>`}
-        <div class="tiny muted">성경 본문과 플랜 묵상글은 저작권 때문에 앱에 싣지 않고 YouVersion(성경 앱) '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공)으로 연결돼. 핵심 한 줄·해설·질문은 묵상홈피가 쓴 글이야.</div>
+        <a class="btn small" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 YouVersion 플랜 함께 읽기 ↗</a>
+        <div class="tiny muted">버튼을 누르면 우리가 함께 읽는 YouVersion 플랜 '${esc(D.TOGETHER_NAME)}' 초대가 열려. 이 카드는 '${esc(D.PLAN_NAME)}' 순서라 함께 읽는 플랜의 오늘 말씀과는 달라. 카드의 장절을 누르면 성경 앱에서 그 장이 열리고, 핵심 한 줄·해설·질문은 묵상홈피가 쓴 글이야.</div>
       </div>
     </article>`;
   }
@@ -1579,7 +1587,7 @@
     const row = (label, v) => v ? `<div><div class="tiny muted">${label}</div><div style="white-space:pre-wrap">${esc(v)}</div></div>` : '';
     return `<div class="stack">
       <h2 class="sec-title">${prettyDate(e.date)} 묵상 <small>${m ? m.emoji + ' ' + esc(m.label) : ''}</small></h2>
-      <div class="card paper small">📖 <a href="${p.url}" target="_blank" rel="noopener">${p.day}일째 · ${esc(e.ref || p.ref)} ↗</a> · ${esc(p.title)}
+      <div class="card paper small">📖 ${p.day}일째 · ${refLinks(e.ref || p.ref)} · ${esc(p.title)}
         ${tags.length ? `<div style="margin-top:4px">${tags.map(t => `<span class="pill">${t.emoji} ${esc(t.label)}</span>`).join(' ')}</div>` : ''}</div>
       ${row('보기 · ' + p.see, e.see)}${row('느끼기 · ' + p.feel, e.feel)}${row('살기 · ' + p.live, e.live)}
       ${e.apply ? `<div class="card yellow">📝 <b>${esc(e.apply)}</b></div>` : ''}
@@ -1958,7 +1966,7 @@
 
   /* ---------------- 카이로스 집중 모드 (한 화면에만 머물기) ----------------
    * 카이로스를 시작하면 화면 전체를 덮는 집중 화면이 뜸. 화면이 꺼지지 않게 하고(지원 기기),
-   * 다른 앱·탭으로 나가면 타이머가 자동으로 멈춤. 단, 집중 화면의 '말씀 읽기'로 나간 건 멈추지 않음. */
+   * 다른 앱·탭으로 나가면 타이머가 자동으로 멈춤. 단, 집중 화면의 '플랜 함께 읽기'로 나간 건 멈추지 않음. */
   let focusHidden = false; let wordTripUntil = 0; let wakeLock = null; let leftWhileRunning = false;
   function focusOn() { return !!(S.timer && !focusHidden && unlocked && S.profile); }
   async function keepAwake(on) {
@@ -1968,7 +1976,7 @@
     } catch (e) { wakeLock = null; }
   }
   function focusHtml() {
-    const t = S.timer; const running = t && t.startedAt; const p = planFor(todayStr());
+    const t = S.timer; const running = t && t.startedAt;
     return `<div class="focus ${running ? 'running' : 'paused'}" role="dialog" aria-modal="true" aria-label="카이로스 집중 모드">
       <div class="f-top"><span>⏳ 카이로스 집중 모드</span>${bgmPill()}<button class="btn small ghost" data-f="hide" aria-label="집중 화면 잠깐 내리기">내리기 ▾</button></div>
       <div class="f-mid">
@@ -1977,7 +1985,7 @@
         <div class="f-state">${running ? '하나님 앞에 머무는 중…' : '잠깐 멈춤'}</div>
         ${leftWhileRunning && !running ? '<div class="f-note">다른 앱으로 나가서 타이머를 멈췄어. 준비되면 계속해.</div>' : ''}
         <div class="f-key">하나님의 시간 속으로<br><small>God's time</small></div>
-        <a class="btn small" data-f="word" href="${p.url}" target="_blank" rel="noopener">📖 오늘 말씀 읽기 ↗</a>
+        <a class="btn small" data-f="word" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 플랜 함께 읽기 ↗</a>
         <div class="f-today">오늘 머문 시간 <b data-ktoday>${fmtDur(kTodaySec())}</b></div>
       </div>
       <div class="f-btns">
@@ -2436,7 +2444,7 @@
       <div class="field small">글자 크기</div><div class="chips">${opt('fs', 's', '작게', s.fs)}${opt('fs', 'm', '보통', s.fs)}${opt('fs', 'l', '크게', s.fs)}${opt('fs', 'xl', '아주 크게', s.fs)}</div>
 
       <h2 class="sec-title">말씀 플랜</h2>
-      <p class="small" style="margin:0">YouVersion '${esc(D.PLAN_NAME)}' 플랜에서 오늘 <b>${planFor(todayStr()).day}일째</b>를 읽는 걸로 맞춰져 있어. 내 진도와 다르면 바꿔 줘.</p>
+      <p class="small" style="margin:0">말씀 카드는 '${esc(D.PLAN_NAME)}' 순서로 오늘 <b>${planFor(todayStr()).day}일째</b>에 맞춰져 있어. 다르면 바꿔 줘. YouVersion에서 함께 읽는 플랜의 진도는 성경 앱에서 따로 볼 수 있어.</p>
       <div class="link-box"><input class="input" type="number" inputmode="numeric" min="1" max="${D.PLAN.length}" id="s-planday" value="${planFor(todayStr()).day}" aria-label="오늘 읽을 날"><button class="btn small" id="s-planday-save">오늘을 이 날로</button></div>
 
       <h2 class="sec-title">잠금</h2>
@@ -2456,7 +2464,7 @@
 
       <h2 class="sec-title">정보</h2>
       <p class="small" style="margin:0"><a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>
-      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공) 링크, 고민 카드·성경통독 장절은 YouVersion 성경 앱(새번역) 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
+      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀 카드 장절 순서: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공), 함께 읽기: YouVersion '${esc(D.TOGETHER_NAME)}' 플랜(Love God Greatly 제공) 초대 링크, 말씀 카드·고민 카드·성경통독 장절은 YouVersion 성경 앱(새번역) 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
     </div>`;
   }
   function mountSettings(main) {

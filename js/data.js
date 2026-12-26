@@ -4,9 +4,12 @@
  */
 window.MH_DATA = (function () {
   // YouVersion 「예수님 만나기」 30일 플랜(The Chosen 제공)에 맞춘 날짜별 장절.
-  // 플랜 본문·묵상글은 싣지 않고 장절과 플랜 링크만 연결합니다. 핵심 한 줄·해설·질문은 이 앱에서 새로 쓴 글이에요.
+  // 플랜 본문·묵상글은 싣지 않고 장절만 연결합니다. 핵심 한 줄·해설·질문은 이 앱에서 새로 쓴 글이에요.
   const PLAN_NAME = '예수님 만나기';
-  const PLAN_URL = 'https://www.bible.com/ko/reading-plans/77706-yesunim-mannagi';
+  // 청소년부가 YouVersion에서 함께 읽는 플랜의 초대 링크. 위 날짜별 장절(예수님 만나기)과는 다른 플랜이에요.
+  // 초대 주소라 뒤에 /day/N 같은 것을 붙이면 안 돼요.
+  const TOGETHER_NAME = '태초부터 영원까지 (다음세대용)';
+  const TOGETHER_URL = 'https://bible.com/reading-plans/60880/together/83633344/invitation?token=OULZJ560PqF7ZpP-OEs6dw&source=share';
   const PLAN_START = '2026-12-01';
   const PLAN = [
     {"title": "예수님은 정말 어떤 분이신가?", "ref": "막 10:13-16; 요 1:14", "key": "예수님은 바쁘셔도 아이들을 안아 주시는 분이야.", "note": "제자들은 아이들을 막았지만 예수님은 화를 내시며 아이들을 안고 축복하셨어. 말씀이 사람이 되어 우리 곁에 오신 분은 이렇게 가까이 다가오시는 분이야.", "see": "예수님이 아이들에게 하신 행동을 하나씩 찾아볼래?", "feel": "내가 알던 예수님과 오늘 본 예수님은 어떻게 달라?", "live": "오늘 예수님 품에 안긴다면 무슨 말을 하고 싶어?"},
@@ -261,6 +264,6 @@ window.MH_DATA = (function () {
     '태어나지 말', '손목을 긋', '손목 긋', '뛰어내리', '목숨을 끊', '세상을 떠나고 싶', '그만 살고'
   ];
 
-  return { PLAN_NAME, PLAN_URL, PLAN_START, PLAN, MOODS, CONCERNS, APPLY_TEMPLATES, PRAYERS,
+  return { PLAN_NAME, TOGETHER_NAME, TOGETHER_URL, PLAN_START, PLAN, MOODS, CONCERNS, APPLY_TEMPLATES, PRAYERS,
     CHEER_STICKERS, CHEER_MESSAGES, AVATARS, MBTI_QUESTIONS, MBTI_FIGURES, MBTI_IVF_URL, BIBLE_BOOKS, CRISIS_WORDS };
 })();
