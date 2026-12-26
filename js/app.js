@@ -13,7 +13,7 @@
   function defaultState() {
     return {
       v: 1, profile: null, entries: {}, guestbook: [], draft: null, sample: false,
-      kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [], reading: {},
+      kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [], reading: {}, att: null,
       settings: { theme: 'auto', fs: 'm', pinHash: null, pinSalt: null, charStyle: 'art' }
     };
   }
@@ -406,7 +406,7 @@
   function frameOnly(inner) {
     return `<div class="hompy"><div class="topbar"><div class="counter">${seasonPill()}<span>묵상홈피</span></div><div class="hompy-title">사랑하는교회 청소년 홈피</div></div>
       <div class="book solo" style="grid-template-columns:1fr"><main class="main" id="main">${inner}</main></div></div>
-      <p class="footer-note">일기는 이 기기에만, 나눔에 올린 글만 청소년부 게시판에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a></p>`;
+      <p class="footer-note">일기는 이 기기에만, 나눔 글과 출석 체크만 청소년부 서버에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a></p>`;
   }
 
   function shell(active, inner) {
@@ -439,7 +439,7 @@
         <main class="main" id="main">${S.sample ? `<div class="card pink small" style="margin-bottom:10px">지금은 <b>샘플 데이터</b>로 둘러보는 중이야. <button class="btn small" data-clear-sample>샘플 지우고 시작</button></div>` : ''}${inner}</main>
       </div>
     </div>
-    <p class="footer-note">🔒 일기는 이 기기에만, 나눔에 올린 글만 청소년부 게시판에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>말씀: YouVersion '${D.PLAN_NAME}' 플랜 링크 · 폰트: 갈무리(OFL)</p>`;
+    <p class="footer-note">🔒 일기는 이 기기에만, 나눔 글과 출석 체크만 청소년부 서버에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>말씀: YouVersion '${D.PLAN_NAME}' 플랜 링크 · 폰트: 갈무리(OFL)</p>`;
   }
   function mountShell() {
     $$('[data-share-hompy]').forEach(b => { b.onclick = shareHompy; });
@@ -865,13 +865,144 @@
     };
   }
 
+  /* ---------------- 출석 체크 ---------------- */
+  // 반과 이름은 이 기기(S.att)와 출석 서버에만 남는다. 명단은 관리자 화면에서만 받아 온다 (api/attend.js)
+  let attInfo = null; // { open, classes } 홈을 열 때 한 번만 확인
+  const attDone = () => (S.att && S.att.last && S.att.last.date === todayStr() ? S.att.last : null);
+  function linkClass(classes) { // 말씀읽기 반별 링크(?ban=m2b)로 들어온 적이 있으면 그 반을 먼저 골라 둔다
+    let b = ''; try { b = JSON.parse(localStorage.getItem('ms.ban')) || ''; } catch (e) { /* */ }
+    return classes.includes(b) ? b : '';
+  }
+  async function mountAttend(box) {
+    if (!box || S.sample) return;
+    if (!attInfo) { const r = await api('GET', '/api/attend'); if (!r.ok) return; attInfo = r.data; }
+    if (attInfo.open && box.isConnected) drawAttend(box);
+  }
+  function drawAttend(box, edit) {
+    const done = attDone(); const a = S.att && attInfo.classes.includes(S.att.c) ? S.att : null;
+    if (done && a && !edit) {
+      box.innerHTML = `<div class="card mint att"><b>✅ 오늘 출석했어! ${esc(a.n)}, 와 줘서 고마워</b>
+        <div class="row between"><span class="small">${done.r ? '📖 성경 읽기도 표시했어' : '오늘 성경도 읽었으면 눌러 줘'}</span>${done.r ? '' : '<button class="btn small" id="att-read">📖 성경도 읽었어요</button>'}</div></div>`;
+      const rd = $('#att-read', box); if (rd) rd.onclick = () => sendAttend(box, a.c, a.n, true, rd);
+      return;
+    }
+    if (a && !edit) {
+      box.innerHTML = `<div class="card yellow att"><b>🙋 ${esc(a.n)}, 오늘 왔구나!</b>
+        <button class="btn primary block" id="att-go">오늘 왔어요</button>
+        <div class="row between"><label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label><button class="att-link" id="att-edit">${esc(a.c)} ${esc(a.n)} 바꾸기</button></div></div>`;
+      $('#att-go', box).onclick = e => sendAttend(box, a.c, a.n, $('#att-r', box).checked, e.currentTarget);
+      $('#att-edit', box).onclick = () => drawAttend(box, true);
+      return;
+    }
+    let cls = (a && a.c) || linkClass(attInfo.classes);
+    box.innerHTML = `<div class="card yellow att"><b>🙋 출석 체크</b>
+      <div class="field small">우리 반</div><div class="chips">${attInfo.classes.map(c => `<button type="button" class="chip" data-att-c="${esc(c)}" aria-pressed="${c === cls}">${esc(c)}</button>`).join('')}</div>
+      <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="att-n" maxlength="12" autocomplete="off" value="${esc((a && a.n) || '')}"></label>
+      <label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label>
+      <div class="att-note tiny">반, 이름, 온 날짜와 시각, 성경 읽기 표시가 청소년부 서버에 90일 동안 저장되고 <b>담당 선생님만</b> 볼 수 있어. 안 해도 홈피는 그대로 쓸 수 있어. <a href="#/privacy">자세히</a>
+        <label class="att-check"><input type="checkbox" id="att-ok"> 읽었고 동의해. 만 14세 미만이면 보호자도 동의하셨어.</label></div>
+      <button class="btn primary block" id="att-go">오늘 왔어요</button>${a ? '<button class="att-link" id="att-back">취소</button>' : ''}</div>`;
+    $$('[data-att-c]', box).forEach(b => b.onclick = () => { cls = b.dataset.attC; $$('[data-att-c]', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    $('#att-go', box).onclick = e => {
+      const n = $('#att-n', box).value.trim();
+      if (!cls) { toast('반을 골라 줘'); return; }
+      if (!n) { toast('이름을 적어 줘'); $('#att-n', box).focus(); return; }
+      if (!$('#att-ok', box).checked) { toast('안내를 읽고 동의에 체크해 줘'); return; }
+      sendAttend(box, cls, n, $('#att-r', box).checked, e.currentTarget);
+    };
+    const back = $('#att-back', box); if (back) back.onclick = () => drawAttend(box);
+  }
+  async function sendAttend(box, c, n, read, btn) {
+    btn.disabled = true;
+    const r = await api('POST', '/api/attend', { code: S.joined && S.joined.code, cls: c, name: n, read, agree: true });
+    if (!r.ok) {
+      btn.disabled = false;
+      toast(r.data.error === 'code' ? '입장 코드가 바뀌었어. 선생님께 새 코드를 받아 다시 들어와 줘' : r.data.message || '출석을 보내지 못했어. 다시 눌러 줘');
+      return;
+    }
+    const d = attDone();
+    S.att = { c, n, last: { date: r.data.date, r: read || !!(d && S.att.n === n && d.r) } };
+    save(); toast(read ? '출석과 성경 읽기를 표시했어!' : '출석했어! 🙌'); drawAttend(box);
+  }
+
+  // 관리자: 날짜별·반별 출석, 명단 넣기
+  function drawAttendAdmin(box, key) {
+    let v = null, date = todayStr(), mode = 'day';
+    const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const head = '<h2 class="sec-title">🙋 출석 <small>선생님만 볼 수 있어요</small></h2>';
+    const load = async () => {
+      const r = await api('GET', `/api/attend?week=${date}`, null, key);
+      if (!r.ok) { box.innerHTML = `${head}<div class="card pink small">${esc(r.data.message || '출석을 불러오지 못했어요.')}</div>`; return; }
+      v = r.data; if (date > v.today) date = v.today; draw();
+    };
+    const move = async d => { if (d > v.today) return; date = d; if (v.days.includes(d)) draw(); else await load(); };
+    const rosterForm = () => {
+      const txt = v.classes.map(c => `${c.n}: ${c.m.map(p => p.n).join(', ')}`).join('\n');
+      return `<details class="card att-roster" ${v.classes.length ? '' : 'open'}><summary><b>📋 명단 ${v.classes.length ? '고치기' : '넣기'}</b></summary><div class="stack">
+        <p class="small" style="margin:0">한 줄에 한 반씩, 반 이름 뒤에 <b>:</b> 를 넣고 이름을 쉼표로 나눠 적어 주세요. 저장하면 아이들 홈에 출석 체크가 나타나요.</p>
+        <textarea class="input" id="at-roster" rows="7" placeholder="중2 남: 홍길동, 김철수&#10;중2 여: 김영희">${esc(txt)}</textarea>
+        <p class="tiny muted" style="margin:0">아이들에게는 <b>반 이름만</b> 보이고 명단은 보이지 않아요. 그래서 반 이름에 선생님이나 아이 이름은 쓰지 마세요. 만 14세 미만은 보호자 동의를 받은 아이만 넣어 주세요. 명단에서 뺀 아이의 지난 출석은 더 보이지 않아요.</p>
+        <div class="row"><button class="btn primary" id="at-save">💾 명단 저장</button><button class="btn danger small" id="at-wipe">명단과 출석 모두 지우기</button></div></div></details>`;
+    };
+    const dayHtml = () => v.classes.map(c => {
+      const got = v.present[date] || {}; const n = c.m.filter(p => got[p.id]).length;
+      const row = p => { const x = got[p.id]; return `<button type="button" class="at-p${x ? ' on' : ''}" data-at="${p.id}" aria-pressed="${!!x}"><span>${x ? '✅' : '⬜'} ${esc(p.n)}</span><span class="tiny">${x ? `${x.a ? '선생님 표시' : hm(x.t)}${x.r ? ' · 📖' : ''}` : '아직'}</span></button>`; };
+      return `<div class="card"><div class="row between"><b>${esc(c.n)}</b><span class="pill">${n} / ${c.m.length}명</span></div><div class="at-list">${c.m.filter(p => !got[p.id]).concat(c.m.filter(p => got[p.id])).map(row).join('') || '<span class="small muted">아직 이름이 없어요.</span>'}</div></div>`;
+    }).join('');
+    const weekHtml = () => v.classes.map(c => `<div class="card"><b>${esc(c.n)}</b><div class="table-wrap"><table class="at-week"><thead><tr><th>이름</th>${v.days.map(d => `<th>${DOW[parseYmd(d).getDay()]}<br>${parseYmd(d).getDate()}</th>`).join('')}<th>합</th></tr></thead>
+      <tbody>${c.m.map(p => { const xs = v.days.map(d => (v.present[d] || {})[p.id]); return `<tr><td>${esc(p.n)}</td>${xs.map((x, i) => `<td>${x ? (x.r ? '📖' : '✅') : v.days[i] > v.today ? '' : '·'}</td>`).join('')}<td><b>${xs.filter(Boolean).length}</b></td></tr>`; }).join('')}</tbody></table></div></div>`).join('');
+    const draw = () => {
+      const all = v.classes.flatMap(c => c.m); const got = v.present[date] || {}; const here = all.filter(p => got[p.id]);
+      const wk = mode === 'week'; const step = wk ? 7 : 1;
+      const unk = (wk ? v.days : [date]).flatMap(d => (v.unknown[d] || []).map(x => ({ ...x, d })));
+      const next = addDays(date, step) > v.today && !(wk && v.days[6] < v.today);
+      box.innerHTML = head + (v.classes.length ? `
+        <div class="row between"><div class="row"><button class="btn small" id="at-prev" aria-label="이전">◀</button><b>${wk ? [v.days[0], v.days[6]].map(d => prettyDate(d).replace(/ \(.*/, '')).join(' ~ ') : prettyDate(date) + (date === v.today ? ' 오늘' : '')}</b><button class="btn small" id="at-next" aria-label="다음" ${next ? 'disabled' : ''}>▶</button></div>
+          <div class="chips"><button type="button" class="chip" data-m="day" aria-pressed="${!wk}">하루</button><button type="button" class="chip" data-m="week" aria-pressed="${wk}">한 주</button><button type="button" class="chip" id="at-re">새로고침</button></div></div>
+        ${wk ? '<p class="tiny muted" style="margin:0">✅ 왔어요 · 📖 오고 성경도 읽었어요 · 점은 기록 없음</p>' : `<div class="stat-grid"><div class="stat"><b>${here.length}</b><span>왔어요</span></div><div class="stat"><b>${all.length - here.length}</b><span>아직</span></div><div class="stat"><b>${here.filter(p => got[p.id].r).length}</b><span>성경 읽음</span></div></div>`}
+        ${wk ? weekHtml() : dayHtml()}
+        ${unk.length ? `<div class="card pink"><b>명단에 없는 이름</b><p class="tiny" style="margin:4px 0">이름을 잘못 적었거나 새로 온 친구일 수 있어요. 14일 뒤 저절로 지워져요.</p>${unk.map(x => `<div class="row between small"><span>${wk ? prettyDate(x.d) + ' ' : ''}${esc(x.c)} · <b>${esc(x.n)}</b> ${hm(x.t)}${x.r ? ' 📖' : ''}</span><button class="btn small ghost" data-x="${esc(x.id)}" data-xd="${x.d}">지우기</button></div>`).join('')}</div>` : ''}
+        ${wk ? '' : '<p class="tiny muted" style="margin:0">이름을 누르면 선생님이 직접 출석을 표시하거나 지울 수 있어요. 로그인이 없어서 친구가 대신 누를 수도 있으니, 이상하면 아이에게 확인해 주세요.</p>'}` : '') + rosterForm();
+      const on = (id, f) => { const b = $(id, box); if (b) b.onclick = f; };
+      on('#at-prev', () => move(addDays(date, -step)));
+      on('#at-next', () => { const d = addDays(date, step); move(d > v.today ? v.today : d); });
+      on('#at-re', load);
+      $$('[data-m]', box).forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
+      $$('[data-at]', box).forEach(b => b.onclick = async () => {
+        const id = b.dataset.at; const was = (v.present[date] || {})[id]; const p = all.find(x => x.id === id);
+        if (was && !(await confirmBox('출석 지우기', `${prettyDate(date)} ${esc(p.n)} 출석을 지울까요?`, '지우기', true))) return;
+        const r = await api('POST', '/api/attend', { mark: { date, id, on: !was } }, key);
+        if (!r.ok) { toast(r.data.message || '고치지 못했어요'); return; }
+        await load();
+      });
+      $$('[data-x]', box).forEach(b => b.onclick = async () => {
+        const r = await api('DELETE', `/api/attend?date=${b.dataset.xd}&x=${encodeURIComponent(b.dataset.x)}`, null, key);
+        if (!r.ok) { toast(r.data.message || '지우지 못했어요'); return; }
+        await load();
+      });
+      on('#at-save', async () => {
+        const r = await api('POST', '/api/attend', { roster: $('#at-roster', box).value }, key);
+        if (!r.ok) { toast(r.data.message || '저장하지 못했어요'); return; }
+        attInfo = null; toast(r.data.classes.length ? '명단을 저장했어요' : '명단을 비웠어요. 출석 체크가 닫혔어요'); await load();
+      });
+      on('#at-wipe', async () => {
+        if (!(await confirmBox('모두 지우기', '명단과 출석 기록을 모두 지울까요? 되돌릴 수 없어요.', '모두 지우기', true))) return;
+        const r = await api('DELETE', '/api/attend?all=1', null, key);
+        if (!r.ok) { toast(r.data.message || '지우지 못했어요'); return; }
+        attInfo = null; toast('모두 지웠어요'); await load();
+      });
+    };
+    load();
+  }
+
   // 관리자: 공개글 + 비밀글 보기, 글 삭제. 관리자 키는 이 탭(sessionStorage)에만 잠깐 기억.
   function viewAdmin() {
     return `<div class="stack">
-      <h2 class="sec-title">🔑 관리자 · Jesus Calling·설교·나눔 글</h2>
+      <h2 class="sec-title">🔑 관리자 · 출석·Jesus Calling·설교·나눔 글</h2>
       <p class="small muted" style="margin:0">주일 설교 고치기와 비밀글 보기는 이 화면에서만 할 수 있어요. 관리자 키는 이 브라우저 탭을 닫으면 잊혀요.</p>
       <div class="link-box"><input class="input" type="password" id="ad-key" autocomplete="off" placeholder="관리자 키"><button class="btn primary small" id="ad-go">보기</button></div>
       <div class="chips" id="ad-filter" hidden><button type="button" class="chip" data-f="all" aria-pressed="true">전체</button><button type="button" class="chip" data-f="secret" aria-pressed="false">🔒 비밀글만</button><button type="button" class="chip" data-f="public" aria-pressed="false">🌏 공개글만</button></div>
+      <div id="ad-attend" class="stack"></div>
       <div id="ad-daily" class="stack"></div>
       <div id="ad-sermon" class="stack"></div>
       <div id="ad-list" class="stack"></div>
@@ -948,6 +1079,7 @@
       if (!res.ok) { sessionStorage.removeItem('mh-admin'); $('#ad-list', main).innerHTML = `<p class="small center">${esc(res.data.message || '불러오지 못했어요.')}</p>`; return; }
       sessionStorage.setItem('mh-admin', key);
       posts = res.data.posts || []; $('#ad-filter', main).hidden = false; draw();
+      drawAttendAdmin($('#ad-attend', main), key);
       drawDailyEditor($('#ad-daily', main), key);
       drawSermonEditor($('#ad-sermon', main), key);
     };
@@ -1045,7 +1177,7 @@
       <div class="card sky small">
         🔒 <b>내 묵상 일기는 내 폰에만 저장돼.</b> 내가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판에 올라가. 공개글은 친구들이, 비밀글은 선생님만 볼 수 있어.<br>
         대신 브라우저 데이터를 지우거나 폰을 바꾸면 사라지니까, 가끔 <b>설정 → 백업</b>을 해 줘.<br>
-        실명 말고 <b>닉네임</b>을 써 줘. 이름·연락처·학교 같은 개인정보는 받지 않아.
+        실명 말고 <b>닉네임</b>을 써 줘. 이름은 홈의 <b>출석 체크</b>를 누를 때만 받고 선생님만 볼 수 있어.
       </div>
       <label class="field">홈피에서 쓸 닉네임 (최대 ${MAX.nick}자)
         <input class="input" type="text" id="ob-nick" maxlength="${MAX.nick}" placeholder="예: 말씀새싹" autocomplete="off"></label>
@@ -1182,6 +1314,7 @@
     const mood = te ? moodOf(te.mood) : null;
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
+      <div id="att-card"></div>
       ${dailyCard(dailyFor(today))}
       ${sermonCard(sermonFor(today))}
       ${homeComic()}
@@ -1208,6 +1341,7 @@
     </div>`;
   }
   function mountHome(main) {
+    mountAttend($('#att-card', main));
     mountMiniCal();
     $$('[data-share-hompy]', main).forEach(b => b.onclick = shareHompy);
     $$('[data-ev]', main).forEach(b => b.onclick = () => { const [d, t] = b.dataset.ev.split('|'); eventModal((C.events || []).filter(ev => ev.date === d && ev.title === t), '일정'); });
@@ -2208,7 +2342,7 @@
       <button class="btn danger" id="s-wipe">🗑️ 모든 기록 지우기</button>
 
       <h2 class="sec-title">선생님용</h2>
-      <div class="row"><button class="btn" id="s-teacher-qr">🔳 입장 QR 만들기</button><a class="btn" href="#/admin">🔑 관리자: 나눔 글·비밀글 보기</a></div>
+      <div class="row"><button class="btn" id="s-teacher-qr">🔳 입장 QR 만들기</button><a class="btn" href="#/admin">🔑 관리자: 출석·나눔 글 보기</a></div>
 
       <h2 class="sec-title">홈 화면에 추가</h2>
       <p class="small" style="margin:0">아이폰: Safari 공유 버튼 → '홈 화면에 추가'<br>안드로이드: Chrome 메뉴(⋮) → '홈 화면에 추가' 또는 '앱 설치'<br><span class="tiny muted">앱처럼 열리고, 인터넷이 없어도 쓸 수 있어.</span></p>
@@ -2360,12 +2494,13 @@
   function viewPrivacy() {
     return `<div class="stack small">
       <h2 class="sec-title">개인정보 안내</h2>
-      <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판 서버에 저장돼.</div>
+      <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글, 네가 참여를 누른 <b>🏆 랭킹</b>, <b>🙋 출석 체크</b>만 청소년부 서버에 저장돼.</div>
+      <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 만 14세 미만은 보호자가 동의한 다음에 눌러 줘. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
       <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·오늘 말씀 장절과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
       <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
-      <div><b>어디에 저장해?</b><br>나눔에 올린 글을 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
-      <div><b>받지 않는 정보</b><br>실명, 생년월일, 전화번호, 이메일, 학교, 위치. 그래서 만 14세 미만도 보호자 동의 없이 쓸 수 있도록 개인정보를 아예 모으지 않게 만들었어.</div>
+      <div><b>어디에 저장해?</b><br>나눔에 올린 글, 랭킹, 출석 체크를 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
+      <div><b>받지 않는 정보</b><br>생년월일, 전화번호, 이메일, 학교, 위치. 이름은 출석 체크를 누를 때만 받아. 출석 체크를 하지 않으면 이름 없이 닉네임만으로 쓸 수 있어.</div>
       <div><b>방명록 응원은?</b><br>응원 내용(친구 닉네임, 스티커, 정해진 문구)은 링크 주소의 # 뒷부분에만 담겨. 이 부분은 웹 서버로 전송되지 않아. 링크를 보내는 카카오톡·문자 같은 메신저에는 링크가 남을 수 있으니 닉네임만 써 줘.</div>
       <div><b>얼마나 보관해?</b><br>네가 지울 때까지. 일기 하나씩, 응원 하나씩 지울 수 있고, 설정 → '모든 기록 지우기'로 한 번에 지울 수 있어. 브라우저 데이터를 지워도 사라져.</div>
       <div><b>백업 파일</b><br>설정에서 저장하는 백업 파일에는 일기가 그대로 들어 있어. 안전한 곳에 두고 다른 사람에게 보내지 마.</div>
