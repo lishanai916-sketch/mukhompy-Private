@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.8.3';
+  const VERSION = '1.8.4';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -63,19 +63,21 @@
   function clip(s, n) { s = String(s || ''); return Array.from(s).slice(0, n).join(''); }
   function len(s) { return Array.from(String(s || '')).length; }
 
-  function planStart() { return (S.settings && S.settings.planStart) || D.PLAN_START; }
+  // 날짜에 맞는 플랜 (js/data.js 의 PLANS). 30일이 지나면 1일째부터 다시 보여 준다
+  function planSet(dateStr) { return D.PLANS.filter(x => x.from <= dateStr).pop(); }
+  function planStart(set) { return (S.settings && S.settings[set.key]) || set.start; }
   function planIndex(dateStr) {
-    const n = diffDays(planStart(), dateStr);
-    return ((n % D.PLAN.length) + D.PLAN.length) % D.PLAN.length;
+    const set = planSet(dateStr); const k = set.days.length;
+    return ((diffDays(planStart(set), dateStr) % k) + k) % k;
   }
-  function planByDay(day) { const i = ((day - 1) % D.PLAN.length + D.PLAN.length) % D.PLAN.length; return Object.assign({ day: i + 1 }, D.PLAN[i]); }
-  function planFor(dateStr) { return planByDay(planIndex(dateStr) + 1); }
+  function planByDay(day, dateStr) { const set = planSet(dateStr); const k = set.days.length; const i = ((day - 1) % k + k) % k; return Object.assign({ day: i + 1, set }, set.days[i]); }
+  function planFor(dateStr) { return planByDay(planIndex(dateStr) + 1, dateStr); }
   function bibleUrl(book, ch) {
     // YouVersion(bible.com) 새번역(142, RNKSV). 휴대폰에 성경 앱이 있으면 앱으로 열려
     return `https://www.bible.com/ko/bible/142/${encodeURIComponent(String(book).toUpperCase())}.${encodeURIComponent(ch)}.RNKSV`;
   }
   // '막 10:13-16; 요 1:14' 같은 장절을 새번역 장 링크로
-  const REF_CODE = { 창: 'GEN', 시: 'PSA', 사: 'ISA', 렘: 'JER', 습: 'ZEP', 말: 'MAL', 마: 'MAT', 막: 'MRK', 눅: 'LUK', 요: 'JHN', 롬: 'ROM', 고후: '2CO', 엡: 'EPH', 빌: 'PHP', 딤후: '2TI', 벧전: '1PE', 계: 'REV' };
+  const REF_CODE = { 창: 'GEN', 출: 'EXO', 신: 'DEU', 수: 'JOS', 삼상: '1SA', 삼하: '2SA', 왕상: '1KI', 겔: 'EZK', 행: 'ACT', 시: 'PSA', 사: 'ISA', 렘: 'JER', 습: 'ZEP', 말: 'MAL', 마: 'MAT', 막: 'MRK', 눅: 'LUK', 요: 'JHN', 롬: 'ROM', 고후: '2CO', 엡: 'EPH', 빌: 'PHP', 딤후: '2TI', 벧전: '1PE', 계: 'REV' };
   function refLinks(ref) {
     return String(ref || '').split(/;\s*/).map(r => {
       const m = r.match(/^(\S+)\s+(\d+)/); const code = m && REF_CODE[m[1]];
@@ -1395,14 +1397,16 @@
   function wordCard(dateStr, compact) {
     const p = planFor(dateStr);
     return `<article class="word-card" aria-label="오늘의 말씀 카드">
-      <div class="wc-head"><span>📖 '${esc(D.PLAN_NAME)}' ${p.day}/${D.PLAN.length}일째</span><span>${prettyDate(dateStr)}</span></div>
+      <div class="wc-head"><span>📖 '${esc(p.set.name)}' ${p.day}/${p.set.days.length}일째</span><span>${prettyDate(dateStr)}</span></div>
       <div class="wc-body">
         <div class="wc-title">${esc(p.title)}</div>
         <div class="wc-ref">📜 ${refLinks(p.ref)}</div>
         <div class="wc-key">${esc(p.key)}</div>
         ${compact ? '' : `<div class="wc-note">${esc(p.note)}</div>`}
         <a class="btn small" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 YouVersion 플랜 함께 읽기 ↗</a>
-        <div class="tiny muted">버튼을 누르면 우리가 함께 읽는 YouVersion 플랜 '${esc(D.TOGETHER_NAME)}' 초대가 열려. 이 카드는 '${esc(D.PLAN_NAME)}' 순서라 함께 읽는 플랜의 오늘 말씀과는 달라. 카드의 장절을 누르면 성경 앱에서 그 장이 열리고, 핵심 한 줄·해설·질문은 묵상홈피가 쓴 글이야.</div>
+        <div class="tiny muted">${p.set.together
+          ? `버튼을 누르면 우리가 함께 읽는 YouVersion 플랜 초대가 열려. 이 카드는 그 플랜의 ${p.day}일째 말씀이야.`
+          : `버튼을 누르면 1월 1일부터 함께 읽을 YouVersion 플랜 '${esc(D.TOGETHER_NAME)}' 초대가 열려. 미리 참여해 두자! 이 카드도 1월 1일부터 그 플랜으로 바뀌어.`} 카드의 장절을 누르면 성경 앱에서 그 장이 열리고, 핵심 한 줄·해설·질문은 묵상홈피가 쓴 글이야.</div>
       </div>
     </article>`;
   }
@@ -1583,7 +1587,7 @@
     if (!e) return '<p>기록이 없어요.</p>';
     const m = moodOf(e.mood);
     const tags = (e.tags || []).map(concernOf).filter(Boolean);
-    const p = e.planDay ? planByDay(e.planDay) : planFor(e.date);
+    const p = e.planDay ? planByDay(e.planDay, e.date) : planFor(e.date);
     const row = (label, v) => v ? `<div><div class="tiny muted">${label}</div><div style="white-space:pre-wrap">${esc(v)}</div></div>` : '';
     return `<div class="stack">
       <h2 class="sec-title">${prettyDate(e.date)} 묵상 <small>${m ? m.emoji + ' ' + esc(m.label) : ''}</small></h2>
@@ -2444,8 +2448,8 @@
       <div class="field small">글자 크기</div><div class="chips">${opt('fs', 's', '작게', s.fs)}${opt('fs', 'm', '보통', s.fs)}${opt('fs', 'l', '크게', s.fs)}${opt('fs', 'xl', '아주 크게', s.fs)}</div>
 
       <h2 class="sec-title">말씀 플랜</h2>
-      <p class="small" style="margin:0">말씀 카드는 '${esc(D.PLAN_NAME)}' 순서로 오늘 <b>${planFor(todayStr()).day}일째</b>에 맞춰져 있어. 다르면 바꿔 줘. YouVersion에서 함께 읽는 플랜의 진도는 성경 앱에서 따로 볼 수 있어.</p>
-      <div class="link-box"><input class="input" type="number" inputmode="numeric" min="1" max="${D.PLAN.length}" id="s-planday" value="${planFor(todayStr()).day}" aria-label="오늘 읽을 날"><button class="btn small" id="s-planday-save">오늘을 이 날로</button></div>
+      <p class="small" style="margin:0">말씀 카드는 '${esc(planSet(todayStr()).name)}' 순서로 오늘 <b>${planFor(todayStr()).day}일째</b>에 맞춰져 있어. 다르면 바꿔 줘. YouVersion에서 함께 읽는 플랜의 진도는 성경 앱에서 따로 볼 수 있어.</p>
+      <div class="link-box"><input class="input" type="number" inputmode="numeric" min="1" max="${planSet(todayStr()).days.length}" id="s-planday" value="${planFor(todayStr()).day}" aria-label="오늘 읽을 날"><button class="btn small" id="s-planday-save">오늘을 이 날로</button></div>
 
       <h2 class="sec-title">잠금</h2>
       <p class="small muted" style="margin:0">가족과 같이 쓰는 기기라면 4자리 비밀번호로 가려 둘 수 있어. 가벼운 가림막이라, 기기 자체 잠금도 함께 써 줘.</p>
@@ -2464,7 +2468,7 @@
 
       <h2 class="sec-title">정보</h2>
       <p class="small" style="margin:0"><a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>
-      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀 카드 장절 순서: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공), 함께 읽기: YouVersion '${esc(D.TOGETHER_NAME)}' 플랜(Love God Greatly 제공) 초대 링크, 말씀 카드·고민 카드·성경통독 장절은 YouVersion 성경 앱(새번역) 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
+      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀 카드 장절 순서: YouVersion ${D.PLANS.map(x => `'${esc(x.name)}'(${x.by} 제공)`).join(', ')} 플랜, 말씀 카드·고민 카드·성경통독 장절은 YouVersion 성경 앱(새번역) 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
     </div>`;
   }
   function mountSettings(main) {
@@ -2495,8 +2499,9 @@
     $('#s-teacher-qr', main).onclick = teacherQrModal;
     $('#s-planday-save', main).onclick = () => {
       const n = Math.round(Number($('#s-planday', main).value));
-      if (!(n >= 1 && n <= D.PLAN.length)) { toast(`1~${D.PLAN.length} 사이로 적어 줘`); return; }
-      S.settings.planStart = addDays(todayStr(), -(n - 1)); save(); toast(`오늘을 ${n}일째로 맞췄어`); render();
+      const set = planSet(todayStr());
+      if (!(n >= 1 && n <= set.days.length)) { toast(`1~${set.days.length} 사이로 적어 줘`); return; }
+      S.settings[set.key] = addDays(todayStr(), -(n - 1)); save(); toast(`오늘을 ${n}일째로 맞췄어`); render();
     };
     $('#s-import', main).onchange = e => importBackup(e.target.files[0]);
     $('#s-wipe', main).onclick = () => {
@@ -2529,7 +2534,7 @@
     });
   }
   function exportBackup() {
-    const data = { app: 'mukhompy', version: 1, exportedAt: new Date().toISOString(), profile: S.profile, entries: S.entries, guestbook: S.guestbook, kairos: S.kairos, walk: S.walk, secrets: S.secrets, planStart: S.settings.planStart };
+    const data = { app: 'mukhompy', version: 1, exportedAt: new Date().toISOString(), profile: S.profile, entries: S.entries, guestbook: S.guestbook, kairos: S.kairos, walk: S.walk, secrets: S.secrets, planStart: S.settings.planStart, planStart2: S.settings.planStart2 };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -2579,6 +2584,7 @@
       const sids = new Set((S.secrets || []).map(x => x.id));
       (data.secrets || []).forEach(x => { if (x && x.id && !sids.has(x.id)) (S.secrets = S.secrets || []).push({ id: String(x.id), text: clip(x.text, 500), at: Number(x.at) || Date.now(), sentAt: x.sentAt || null }); });
       if (data.planStart && /^\d{4}-\d{2}-\d{2}$/.test(data.planStart)) S.settings.planStart = data.planStart;
+      if (data.planStart2 && /^\d{4}-\d{2}-\d{2}$/.test(data.planStart2)) S.settings.planStart2 = data.planStart2;
       if (S.sample) S.sample = false;
       if (data.profile && data.profile.nick && (!S.profile)) S.profile = data.profile;
       if (save()) { toast('백업을 불러왔어!'); render(); }
