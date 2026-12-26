@@ -13,6 +13,7 @@ const TEXTS = { sae: { name: '새번역', dir: '', credit: '성경전서 새번�
 const verList = () => ['both', 'pyo', 'msg', 'krv', 'sae'].filter(k => !TEXTS[k].mine || Store.mine && !(TEXTS[k].img && pos.b < 40)); // 메시지는 신약만 있다
 const cur = () => { const l = verList(); return l.includes(ver) ? ver : l.includes('pyo') && TEXTS[ver]?.img ? 'pyo' : 'krv'; };
 const BSK = { 40: 'mat', 41: 'mrk', 46: '1co' }; // 장까지 바로 열리는지 확인한 책
+const yvUrl = (b, c) => `https://www.bible.com/ko/bible/142/${USFM[b - 1].toUpperCase()}.${c}.RNKSV`; // 유버전 새번역
 const saeUrl = (b, c) => 'https://www.bskorea.or.kr/bible/korbibReadpage.php' + (BSK[b] ? `?version=SAENEW&book=${BSK[b]}&chap=${c}` : '');
 const GOAL = 10 * 60; // 하루 10분이면 해가 다 뜬다
 const credit = () => TEXTS[text()].credit;
@@ -212,8 +213,8 @@ let lock = null;
 async function awake() { try { if (R && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => {
   if (!R) return;
-  if (document.hidden) { R.away = R.t0 != null; pauseT(); R.out = R.away && Date.now() - (R.link || 0) < 5000 ? Date.now() : 0; if (rec?.mr.state === 'recording') { rec.auto = true; recPause(); } }
-  else { awake(); if (R.away) { R.away = false; const out = R.out ? Math.min(3600, (Date.now() - R.out) / 1000) : 0; R.sec += out; R.out = R.link = 0; runT(); toast(out ? `새번역을 읽은 ${human(out)}을 더했어요.` : rec ? '자리를 비운 동안 시간과 녹음을 멈춰 뒀어요.' : '자리를 비운 동안 시간을 멈춰 뒀어요.'); } if (rec?.auto) { rec.auto = false; recResume(); } }
+  if (document.hidden) { R.away = R.t0 != null; pauseT(); R.out = R.away && Date.now() - (R.link || 0) < 5000 ? Date.now() : 0; if (rec?.mr.state === 'recording' && !R.out) { rec.auto = true; recPause(); } }
+  else { awake(); recBack(); if (R.away) { R.away = false; const out = R.out ? Math.min(3600, (Date.now() - R.out) / 1000) : 0; R.sec += out; R.out = R.link = 0; runT(); toast(rec?.cut ? '이 휴대폰은 다른 화면에서 녹음이 멈춰요. 지금부터 이어서 녹음할게요.' : out ? `새번역을 읽은 ${human(out)}을 더했어요.${rec ? ' 녹음도 이어졌어요.' : ''}` : rec ? '자리를 비운 동안 시간과 녹음을 멈춰 뒀어요.' : '자리를 비운 동안 시간을 멈춰 뒀어요.'); } if (rec) { rec.cut = false; if (rec.auto) { rec.auto = false; recResume(); } } }
 });
 addEventListener('pagehide', draft);
 
@@ -272,7 +273,7 @@ function drawMsg() {
 }
 function drawSae() {
   const { b, c } = pos;
-  $('rText').innerHTML = `<h1>${ref(b, c)}</h1>${verSeg()}<div class="empty"><h2>새번역 성경을 펴고 읽어 주세요</h2><p>갖고 있는 새번역 성경책을 보며 읽으면 시간과 녹음이 함께 남아요.</p><a class="btn go" id="sae" href="${saeUrl(b, c)}" target="_blank" rel="noopener">대한성서공회에서 새번역 ${BSK[b] ? ref(b, c) : ''} 보기</a><p class="dim sm">이 버튼으로 나가서 읽는 동안에도 시간은 계속 재요. 녹음은 이 화면을 떠나면 멈춰요.</p></div><div id="rEnd"></div>`;
+  $('rText').innerHTML = `<h1>${ref(b, c)}</h1>${verSeg()}<div class="empty"><h2>새번역 성경을 펴고 읽어 주세요</h2><p>갖고 있는 새번역 성경책을 보며 읽으면 시간과 녹음이 함께 남아요.</p><a class="btn go sae" href="${yvUrl(b, c)}" target="_blank" rel="noopener">유버전에서 새번역 ${ref(b, c)} 보기</a><p class="dim sm">녹음하기를 먼저 누르고 다녀오세요. 읽는 동안 시간은 계속 재요. 녹음은 휴대폰에 따라 멈출 수 있어요.</p><a class="dim sm sae" href="${saeUrl(b, c)}" target="_blank" rel="noopener">대한성서공회에서 보기</a></div><div id="rEnd"></div>`;
   drawEnd();
 }
 function drawEnd() {
@@ -313,7 +314,8 @@ async function recStart() {
     const mime = MIMES.find(m => MediaRecorder.isTypeSupported(m));
     const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 40000 });
     const my = rec = { mr, stream, chunks: [], at: Date.now(), dur: 0, t0: performance.now(), b: pos.b, c: pos.c };
-    mr.ondataavailable = e => { if (e.data.size) my.chunks.push(e.data); };
+    mr.ondataavailable = e => { if (e.data.size) { my.chunks.push(e.data); my.last = performance.now(); } };
+    stream.getAudioTracks()[0].onmute = () => { if (rec === my && document.hidden && mr.state === 'recording') { my.auto = my.cut = true; recPause(); } };
     my.end = new Promise(ok => mr.onstop = ok);
     mr.onerror = () => recStop();
     stream.getAudioTracks()[0].onended = () => { if (rec === my) { toast('마이크 연결이 끊겨서 여기까지 저장할게요.'); recStop(); } };
@@ -324,6 +326,11 @@ async function recStart() {
 const recSecs = () => rec ? rec.dur + (rec.t0 != null ? (performance.now() - rec.t0) / 1000 : 0) : 0;
 function recPause() { if (rec?.mr.state !== 'recording') return; rec.dur = recSecs(); rec.t0 = null; rec.mr.pause(); recPaint(); }
 function recResume() { if (rec?.mr.state !== 'paused') return; rec.mr.resume(); rec.t0 = performance.now(); recPaint(); }
+function recBack() { // 새번역을 보고 돌아왔을 때: 휴대폰이 녹음을 멈췄다면 그 시간은 뺀다
+  if (!rec || rec.t0 == null) return;
+  const gap = performance.now() - (rec.last ?? rec.t0);
+  if (gap > 3000) { rec.t0 += gap; rec.cut = true; }
+}
 async function recStop() {
   const r = rec; if (!r) return;
   const dur = recSecs(); rec = null;
@@ -463,7 +470,7 @@ const ACT = {
 };
 document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t) ACT[t.dataset.a]?.(t.dataset); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.v')) { e.preventDefault(); e.target.click(); } });
-document.addEventListener('click', e => { if (R && e.target.closest('#sae')) R.link = Date.now(); });
+document.addEventListener('click', e => { if (R && e.target.closest('.sae')) R.link = Date.now(); });
 $('rClose').onclick = () => secs() < 5 && !R.done.length && !rec ? finish() : ACT.finish();
 $('clock').onclick = () => { if (R.t0 != null) { R.off = true; pauseT(); } else { R.off = false; runT(); } };
 $('rPick').onclick = () => pickCh(pos.b);
