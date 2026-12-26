@@ -506,17 +506,17 @@
       <a class="small" href="#/message">← Message 목록</a>
       <h2 class="sec-title">💬 ${esc(c.title)} <small>${prettyDate(c.date)} 주일 설교</small></h2>
       <p class="tiny muted" style="margin:0">그림을 누르면 크게 볼 수 있어.</p>
-      <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}" ${i > 1 ? 'loading="lazy"' : ''}></button>`).join('')}</div>
+      <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"${p.join ? ' class="join"' : ''}><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}" ${i > 1 ? 'loading="lazy"' : ''}></button>`).join('')}</div>
+      ${(c.pages || []).length ? `<div class="row small"><span>원본으로 보기</span>${c.pages.map((p, i) => `<button type="button" class="btn small" data-page="${i}">${i + 1}쪽</button>`).join('')}</div>` : ''}
       ${s ? `<a class="btn small" href="#/sermon?d=${s.date}" style="align-self:flex-start">📜 설교 전문 보기</a>` : ''}
       <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a>
     </div>`;
   }
   function mountComic(main, r) {
     const c = COMICS.find(x => x.date === r.params.get('d'));
-    $$('[data-panel]', main).forEach(b => b.onclick = () => {
-      const p = c.panels[Number(b.dataset.panel)];
-      modal('크게 보기', `<div class="comic-zoom" tabindex="0"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}"></div>`);
-    });
+    const zoom = (p, alt) => modal('크게 보기', `<div class="comic-zoom" tabindex="0"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(alt)}"></div>`);
+    $$('[data-panel]', main).forEach(b => b.onclick = () => { const p = c.panels[Number(b.dataset.panel)]; zoom(p, p.alt); });
+    $$('[data-page]', main).forEach(b => b.onclick = () => { const i = Number(b.dataset.page); zoom(c.pages[i], `${c.title} 원본 ${i + 1}쪽`); });
   }
   function viewSermon(r) {
     const s = (SM.sermons || []).find(x => x.date === r.params.get('d')) || sermonFor(todayStr());
