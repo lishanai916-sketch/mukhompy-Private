@@ -520,9 +520,22 @@
   /* ---------------- 설교 만화 (js/comics.js) ---------------- */
   const COMICS = (window.MH_COMICS || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const comicsSoFar = () => COMICS.filter(c => c.date <= todayStr());
+  const comicImg = (c, p, alt, lazy) => `<img src="img/sermon/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" style="aspect-ratio:${p.w}/${p.h}" alt="${esc(alt)}"${lazy ? ' loading="lazy"' : ''} data-comic>`;
+  // 그림을 못 받으면 한 번 더 받아 보고, 그래도 안 되면 까닭과 다시 받는 버튼을 보여 줌
+  document.addEventListener('error', e => {
+    const im = e.target; if (!(im instanceof HTMLImageElement) || !im.hasAttribute('data-comic')) return;
+    const src = im.getAttribute('src').split('?')[0];
+    if (!im.dataset.again) { im.dataset.again = '1'; setTimeout(() => { im.src = src + '?r=' + Date.now(); }, 700); return; }
+    const box = im.closest('.comic'); if (!box || $('.comic-fail', box.parentNode)) return;
+    const n = document.createElement('div'); n.className = 'card yellow small stack comic-fail';
+    n.innerHTML = '<span>그림을 불러오지 못했어. <span class="tiny" data-why></span></span><button type="button" class="btn small primary">다시 불러오기</button>';
+    $('button', n).onclick = () => { n.remove(); $$('img[data-comic]', box).forEach(x => { if (!x.naturalWidth) { x.loading = 'eager'; x.src = x.getAttribute('src').split('?')[0] + '?r=' + Date.now(); } }); };
+    box.before(n);
+    fetch(src, { cache: 'no-store' }).then(r => r.blob().then(b => { $('[data-why]', n).textContent = `(${r.status} ${b.type} ${b.size})`; })).catch(x => { $('[data-why]', n).textContent = `(${x.message})`; });
+  }, true);
   function comicCard(c) {
     const p = c.panels[0];
-    return `<a class="card comic-card" href="#/comic?d=${c.date}"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="" loading="lazy">
+    return `<a class="card comic-card" href="#/comic?d=${c.date}">${comicImg(c, p, '', true)}
       <span class="tiny muted">💬 설교 만화 · ${prettyDate(c.date)}</span><b>${esc(c.title)}</b><span class="btn small primary">만화 보기</span></a>`;
   }
   function homeComic() { // 설교한 주일부터 일주일 동안
@@ -537,7 +550,7 @@
       <a class="small" href="#/message">← Message 목록</a>
       <h2 class="sec-title">💬 ${esc(c.title)} <small>${prettyDate(c.date)} 주일 설교</small></h2>
       <p class="tiny muted" style="margin:0">그림을 누르면 크게 볼 수 있어.</p>
-      <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"${p.join ? ' class="join"' : ''}><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}" ${i > 1 ? 'loading="lazy"' : ''}></button>`).join('')}</div>
+      <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"${p.join ? ' class="join"' : ''}>${comicImg(c, p, p.alt, i > 1)}</button>`).join('')}</div>
       ${(c.pages || []).length ? `<div class="row small"><span>원본으로 보기</span>${c.pages.map((p, i) => `<button type="button" class="btn small" data-page="${i}">${i + 1}쪽</button>`).join('')}</div>` : ''}
       ${s ? `<a class="btn small" href="#/sermon?d=${s.date}" style="align-self:flex-start">${sermonLabel(s)}</a>` : ''}
       <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a>
@@ -545,7 +558,7 @@
   }
   function mountComic(main, r) {
     const c = COMICS.find(x => x.date === r.params.get('d'));
-    const zoom = (p, alt) => modal('크게 보기', `<div class="comic-zoom" tabindex="0"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(alt)}"></div>`);
+    const zoom = (p, alt) => modal('크게 보기', `<div class="comic-zoom" tabindex="0">${comicImg(c, p, alt)}</div>`);
     $$('[data-panel]', main).forEach(b => b.onclick = () => { const p = c.panels[Number(b.dataset.panel)]; zoom(p, p.alt); });
     $$('[data-page]', main).forEach(b => b.onclick = () => { const i = Number(b.dataset.page); zoom(c.pages[i], `${c.title} 원본 ${i + 1}쪽`); });
   }
@@ -918,14 +931,14 @@
       <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="att-n" maxlength="12" autocomplete="off" value="${esc((a && a.n) || '')}"></label>
       <label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label>
       <div class="att-note tiny">반, 이름, 온 날짜와 시각, 성경 읽기 표시가 청소년부 서버에 90일 동안 저장되고 <b>담당 선생님만</b> 볼 수 있어. 안 해도 홈피는 그대로 쓸 수 있어. <a href="#/privacy">자세히</a>
-        <label class="att-check"><input type="checkbox" id="att-ok"> 읽었고 동의해. 만 14세 미만이면 보호자도 동의하셨어.</label></div>
+        <label class="att-check"><input type="checkbox" id="att-ok"> 읽었어. 내 출석을 남길게.</label></div>
       <button class="btn primary block" id="att-go">오늘 왔어요</button>${a ? '<button class="att-link" id="att-back">취소</button>' : ''}</div>`;
     $$('[data-att-c]', box).forEach(b => b.onclick = () => { cls = b.dataset.attC; $$('[data-att-c]', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     $('#att-go', box).onclick = e => {
       const n = $('#att-n', box).value.trim();
       if (!cls) { toast('반을 골라 줘'); return; }
       if (!n) { toast('이름을 적어 줘'); $('#att-n', box).focus(); return; }
-      if (!$('#att-ok', box).checked) { toast('안내를 읽고 동의에 체크해 줘'); return; }
+      if (!$('#att-ok', box).checked) { toast('안내를 읽고 체크해 줘'); return; }
       sendAttend(box, cls, n, $('#att-r', box).checked, e.currentTarget);
     };
     const back = $('#att-back', box); if (back) back.onclick = () => drawAttend(box);
@@ -959,7 +972,7 @@
       return `<details class="card att-roster" ${v.classes.length ? '' : 'open'}><summary><b>📋 명단 ${v.classes.length ? '고치기' : '넣기'}</b></summary><div class="stack">
         <p class="small" style="margin:0">한 줄에 한 반씩, 반 이름 뒤에 <b>:</b> 를 넣고 이름을 쉼표로 나눠 적어 주세요. 저장하면 아이들 홈에 출석 체크가 나타나요.</p>
         <textarea class="input" id="at-roster" rows="7" placeholder="중2 남: 홍길동, 김철수&#10;중2 여: 김영희">${esc(txt)}</textarea>
-        <p class="tiny muted" style="margin:0">아이들에게는 <b>반 이름만</b> 보이고 명단은 보이지 않아요. 그래서 반 이름에 선생님이나 아이 이름은 쓰지 마세요. 만 14세 미만은 보호자 동의를 받은 아이만 넣어 주세요. 명단에서 뺀 아이의 지난 출석은 더 보이지 않아요.</p>
+        <p class="tiny muted" style="margin:0">아이들에게는 <b>반 이름만</b> 보이고 명단은 보이지 않아요. 그래서 반 이름에 선생님이나 아이 이름은 쓰지 마세요. 본인이나 보호자가 원하지 않는 아이는 빼 주세요. 명단에서 뺀 아이의 지난 출석은 더 보이지 않아요.</p>
         <div class="row"><button class="btn primary" id="at-save">💾 명단 저장</button><button class="btn danger small" id="at-wipe">명단과 출석 모두 지우기</button></div></div></details>`;
     };
     const dayHtml = () => v.classes.map(c => {
@@ -2527,7 +2540,7 @@
     return `<div class="stack small">
       <h2 class="sec-title">개인정보 안내</h2>
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글, 네가 참여를 누른 <b>🏆 랭킹</b>, <b>🙋 출석 체크</b>만 청소년부 서버에 저장돼.</div>
-      <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 만 14세 미만은 보호자가 동의한 다음에 눌러 줘. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
+      <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
       <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·오늘 말씀 장절과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
       <div><b>🎙️ 말씀읽기 녹음</b><br>읽은 기록과 목소리 녹음은 이 기기 브라우저 안에만 저장돼. 선생님도 볼 수 없어. ‘카톡으로 보내기’를 누르고 네가 직접 대화방을 골라야만 그 방으로 가고, 보낸 녹음은 그 방 사람들이 모두 들을 수 있어. 녹음은 말씀읽기의 ‘내 녹음’에서 하나씩 지울 수 있어.</div>

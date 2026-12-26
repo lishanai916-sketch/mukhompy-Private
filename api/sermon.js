@@ -7,12 +7,13 @@
  * POST   /api/sermon  {sermon} + x-admin-key   설교 저장 (관리자)
  * DELETE /api/sermon?date=YYYY-MM-DD + x-admin-key   기본 원고로 되돌리기 (관리자)
  *
- * 관리자 키 확인은 api/posts.js 와 같습니다 (환경변수 ADMIN_KEY, 없으면 시연용 키).
+ * 관리자 키 확인은 api/posts.js 와 같습니다 (환경변수 ADMIN_KEY, 없으면 열리지 않음).
  */
 const crypto = require('crypto');
 
 const KEY = 'mh:sermons';
-const DEMO_ADMIN_HASH = crypto.createHash('sha256').update('mukhompy-admin:TEACHER2026').digest('hex');
+const OLD_DEMO_HASH = 'b970286fc72a28bfcc74ca29d280e7cf63ac9056d8db8de292299e1224a1a1d7'; // 예전에 공개됐던 시연용 키. ADMIN_KEY로 정해도 받지 않습니다
+const ADMIN_KEY_MIN = 10;
 const LIM = { week: 30, candle: 30, title: 80, passage: 120, linked: 120, key: 400, line: 400, card: 400, joy: 500, para: 3000 };
 
 function redisConf() {
@@ -32,11 +33,14 @@ function safeEq(a, b) {
   const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
+function adminKey() { // 제대로 정한 관리자 키만. 없거나 짧거나 예전 시연용이면 null (api/attend.js 와 같은 기준)
+  const k = String(process.env.ADMIN_KEY || '');
+  return k.length >= ADMIN_KEY_MIN && !safeEq(sha('mukhompy-admin:' + k.toUpperCase()), OLD_DEMO_HASH) ? k : null;
+}
 function isAdmin(req) {
   const key = String(req.headers['x-admin-key'] || '');
-  if (!key) return false;
-  if (process.env.ADMIN_KEY) return safeEq(sha(key), sha(process.env.ADMIN_KEY));
-  return safeEq(sha('mukhompy-admin:' + key), DEMO_ADMIN_HASH);
+  const want = adminKey();
+  return !!key && !!want && safeEq(sha(key), sha(want));
 }
 const clip = (s, n) => Array.from(String(s == null ? '' : s).replace(/\r/g, '')).slice(0, n).join('').trim();
 const lines = (a, n, max) => (Array.isArray(a) ? a : []).map(x => clip(x, max)).filter(Boolean).slice(0, n);
@@ -71,6 +75,10 @@ function clean(s) {
   return out;
 }
 
+function denyAdmin(res) {
+  return send(res, 401, { error: 'admin', message: adminKey() ? '관리자 키가 맞지 않아요.' : `Vercel에 관리자 키(ADMIN_KEY, ${ADMIN_KEY_MIN}자 이상)를 먼저 정해 주세요.` });
+}
+
 module.exports = async function handler(req, res) {
   if (!redisConf()) return send(res, 503, { error: 'no_store', message: '저장소가 아직 연결되지 않았어요.' });
   const url = new URL(req.url, 'http://x');
@@ -82,7 +90,7 @@ module.exports = async function handler(req, res) {
       else Object.entries(raw).forEach(([k, v]) => { try { sermons[k] = typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { /* skip */ } });
       return send(res, 200, { sermons });
     }
-    if (!isAdmin(req)) return send(res, 401, { error: 'admin', message: '관리자 키가 맞지 않아요.' });
+    if (!isAdmin(req)) return denyAdmin(res);
     if (req.method === 'POST') {
       const body = await readBody(req);
       const s = clean(body.sermon);
