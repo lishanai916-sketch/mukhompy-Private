@@ -240,6 +240,20 @@ textarea.input { min-height: 88px; resize: vertical; }
 .word-card .wc-key { background: var(--yellow); border-left: 4px solid var(--accent); padding: 8px 10px; border-radius: 6px; }
 .word-card .wc-note { font-size: .9rem; }
 
+/* ---------- 오늘의 큐티 메시지 ---------- */
+.daily-card { border: 2px solid var(--frame-dark); border-radius: 12px; background: var(--paper); padding: 14px; display: grid; gap: 10px; }
+.dc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .8rem; }
+.dc-verse { margin: 0; font-size: 1.08rem; line-height: 1.75; }
+.dc-ref { font-weight: 700; font-size: .85rem; }
+.dc-ref .muted { font-weight: 400; }
+.dc-quote { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--paper2); line-height: 1.7; font-size: .95rem; }
+.dc-quote cite { display: block; margin-top: 4px; font-style: normal; font-size: .76rem; color: var(--muted); }
+.dc-q { font-size: .88rem; line-height: 1.6; }
+.dq-pick { display: grid; gap: 6px; }
+.dq-pick:empty { display: none; }
+.dq-pick button { text-align: left; font: inherit; font-size: .88rem; line-height: 1.55; color: var(--ink); padding: 10px 12px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper); cursor: pointer; }
+.dq-pick button[aria-pressed="true"] { border-color: var(--accent); background: var(--yellow); }
+
 /* ---------- 미니룸 ---------- */
 .miniroom { border: 2px solid var(--frame-dark); border-radius: 12px; overflow: hidden; background: var(--sky); }
 .miniroom svg { display: block; width: 100%; height: auto; image-rendering: pixelated; }
