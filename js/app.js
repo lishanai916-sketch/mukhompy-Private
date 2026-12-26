@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.8.3';
+  const VERSION = '1.8.4';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -1395,14 +1395,14 @@
   function wordCard(dateStr, compact) {
     const p = planFor(dateStr);
     return `<article class="word-card" aria-label="오늘의 말씀 카드">
-      <div class="wc-head"><span>📖 '${esc(D.PLAN_NAME)}' ${p.day}/${D.PLAN.length}일째</span><span>${prettyDate(dateStr)}</span></div>
+      <div class="wc-head"><span>📖 오늘의 말씀</span><span>${prettyDate(dateStr)}</span></div>
       <div class="wc-body">
         <div class="wc-title">${esc(p.title)}</div>
         <div class="wc-ref">📜 ${refLinks(p.ref)}</div>
         <div class="wc-key">${esc(p.key)}</div>
         ${compact ? '' : `<div class="wc-note">${esc(p.note)}</div>`}
-        <a class="btn small" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 YouVersion 플랜 함께 읽기 ↗</a>
-        <div class="tiny muted">버튼을 누르면 우리가 함께 읽는 YouVersion 플랜 '${esc(D.TOGETHER_NAME)}' 초대가 열려. 이 카드는 '${esc(D.PLAN_NAME)}' 순서라 함께 읽는 플랜의 오늘 말씀과는 달라. 카드의 장절을 누르면 성경 앱에서 그 장이 열리고, 핵심 한 줄·해설·질문은 묵상홈피가 쓴 글이야.</div>
+        <a class="btn small" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 YouVersion ‘태초부터 영원까지’ 읽기 ↗</a>
+        <div class="tiny muted">버튼을 누르면 우리가 함께 읽는 YouVersion 플랜 '${esc(D.TOGETHER_NAME)}' 초대가 열려. 이 카드의 말씀은 플랜의 오늘 말씀과 달라. 카드의 장절을 누르면 성경 앱에서 그 장이 열리고, 핵심 한 줄·해설·질문은 묵상홈피가 쓴 글이야.</div>
       </div>
     </article>`;
   }
@@ -1966,7 +1966,7 @@
 
   /* ---------------- 카이로스 집중 모드 (한 화면에만 머물기) ----------------
    * 카이로스를 시작하면 화면 전체를 덮는 집중 화면이 뜸. 화면이 꺼지지 않게 하고(지원 기기),
-   * 다른 앱·탭으로 나가면 타이머가 자동으로 멈춤. 단, 집중 화면의 '플랜 함께 읽기'로 나간 건 멈추지 않음. */
+   * 다른 앱·탭으로 나가면 타이머가 자동으로 멈춤. 단, 집중 화면의 '태초부터 영원까지 읽기'로 나간 건 멈추지 않음. */
   let focusHidden = false; let wordTripUntil = 0; let wakeLock = null; let leftWhileRunning = false;
   function focusOn() { return !!(S.timer && !focusHidden && unlocked && S.profile); }
   async function keepAwake(on) {
@@ -1985,7 +1985,7 @@
         <div class="f-state">${running ? '하나님 앞에 머무는 중…' : '잠깐 멈춤'}</div>
         ${leftWhileRunning && !running ? '<div class="f-note">다른 앱으로 나가서 타이머를 멈췄어. 준비되면 계속해.</div>' : ''}
         <div class="f-key">하나님의 시간 속으로<br><small>God's time</small></div>
-        <a class="btn small" data-f="word" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 플랜 함께 읽기 ↗</a>
+        <a class="btn small" data-f="word" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 ‘태초부터 영원까지’ 읽기 ↗</a>
         <div class="f-today">오늘 머문 시간 <b data-ktoday>${fmtDur(kTodaySec())}</b></div>
       </div>
       <div class="f-btns">
@@ -2444,7 +2444,7 @@
       <div class="field small">글자 크기</div><div class="chips">${opt('fs', 's', '작게', s.fs)}${opt('fs', 'm', '보통', s.fs)}${opt('fs', 'l', '크게', s.fs)}${opt('fs', 'xl', '아주 크게', s.fs)}</div>
 
       <h2 class="sec-title">말씀 플랜</h2>
-      <p class="small" style="margin:0">말씀 카드는 '${esc(D.PLAN_NAME)}' 순서로 오늘 <b>${planFor(todayStr()).day}일째</b>에 맞춰져 있어. 다르면 바꿔 줘. YouVersion에서 함께 읽는 플랜의 진도는 성경 앱에서 따로 볼 수 있어.</p>
+      <p class="small" style="margin:0">말씀 카드는 30일 순서 중 오늘 <b>${planFor(todayStr()).day}일째</b>에 맞춰져 있어. 다르면 바꿔 줘. YouVersion에서 함께 읽는 플랜의 진도는 성경 앱에서 따로 볼 수 있어.</p>
       <div class="link-box"><input class="input" type="number" inputmode="numeric" min="1" max="${D.PLAN.length}" id="s-planday" value="${planFor(todayStr()).day}" aria-label="오늘 읽을 날"><button class="btn small" id="s-planday-save">오늘을 이 날로</button></div>
 
       <h2 class="sec-title">잠금</h2>
