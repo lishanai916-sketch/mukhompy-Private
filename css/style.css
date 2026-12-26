@@ -629,7 +629,7 @@ html.focus-lock, html.focus-lock body { overflow: hidden; }
 .comic { display: grid; gap: 10px; }
 .comic button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .comic .join { margin-top: -10px; }
-.comic img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.comic img, .comic-card .comic-cv, .comic .comic-cv { display: block; width: 100%; height: auto; border-radius: 4px; }
 .comic-zoom { overflow: auto; max-height: 74vh; -webkit-overflow-scrolling: touch; }
 .comic-zoom img { display: block; width: auto; height: auto; min-width: 150%; max-width: none; }
 

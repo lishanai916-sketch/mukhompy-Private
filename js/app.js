@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.8.0';
+  const VERSION = '1.8.1';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -520,18 +520,33 @@
   /* ---------------- 설교 만화 (js/comics.js) ---------------- */
   const COMICS = (window.MH_COMICS || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const comicsSoFar = () => COMICS.filter(c => c.date <= todayStr());
-  const comicImg = (c, p, alt, lazy) => `<img src="img/sermon/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" style="aspect-ratio:${p.w}/${p.h}" alt="${esc(alt)}"${lazy ? ' loading="lazy"' : ''} data-comic>`;
-  // 그림을 못 받으면 한 번 더 받아 보고, 그래도 안 되면 까닭과 다시 받는 버튼을 보여 줌
-  document.addEventListener('error', e => {
-    const im = e.target; if (!(im instanceof HTMLImageElement) || !im.hasAttribute('data-comic')) return;
-    const src = im.getAttribute('src').split('?')[0];
-    if (!im.dataset.again) { im.dataset.again = '1'; setTimeout(() => { im.src = src + '?r=' + Date.now(); }, 700); return; }
+  const comicImg = (c, p, alt, lazy) => `<img data-comic="img/sermon/${c.date}/${esc(p.file)}" src="img/sermon/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" style="aspect-ratio:${p.w}/${p.h}" alt="${esc(alt)}"${lazy ? ' loading="lazy"' : ''}>`;
+  // <img>가 그림을 못 띄우는 휴대폰이 있어서(파일은 받아짐), 그때는 파일을 직접 받아 글자(data:)로 바꿔 넣고, 그래도 안 되면 까닭을 보여 줌
+  const comicData = {};
+  const comicGet = src => comicData[src] || (comicData[src] = fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => new Promise((ok, no) => {
+    const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => no(new Error('read')); fr.readAsDataURL(b);
+  })).catch(x => { delete comicData[src]; throw x; }));
+  function comicRescue(im) {
+    const src = im.dataset.comic; im.dataset.step = 'data';
+    comicGet(src).then(u => { im.loading = 'eager'; im.src = u; }).catch(x => comicFail(im, '받기 ' + x.message));
+  }
+  function comicFail(im, why) {
     const box = im.closest('.comic'); if (!box || $('.comic-fail', box.parentNode)) return;
     const n = document.createElement('div'); n.className = 'card yellow small stack comic-fail';
-    n.innerHTML = '<span>그림을 불러오지 못했어. <span class="tiny" data-why></span></span><button type="button" class="btn small primary">다시 불러오기</button>';
-    $('button', n).onclick = () => { n.remove(); $$('img[data-comic]', box).forEach(x => { if (!x.naturalWidth) { x.loading = 'eager'; x.src = x.getAttribute('src').split('?')[0] + '?r=' + Date.now(); } }); };
+    const other = $$('img.char-img'); const seen = other.filter(x => x.naturalWidth).length;
+    n.innerHTML = `<span>그림을 불러오지 못했어. <span class="tiny">(${esc(why)} · 캐릭터 ${seen}/${other.length} · v${VERSION})</span></span><button type="button" class="btn small primary">다시 불러오기</button>`;
+    $('button', n).onclick = () => { n.remove(); $$('img[data-comic]', box).forEach(x => { if (!x.naturalWidth) comicRescue(x); }); };
     box.before(n);
-    fetch(src, { cache: 'no-store' }).then(r => r.blob().then(b => { $('[data-why]', n).textContent = `(${r.status} ${b.type} ${b.size})`; })).catch(x => { $('[data-why]', n).textContent = `(${x.message})`; });
+  }
+  document.addEventListener('error', e => {
+    const im = e.target; if (!(im instanceof HTMLImageElement) || !im.dataset.comic) return;
+    if (im.dataset.step !== 'data') { comicRescue(im); return; }
+    if (im.dataset.drawn) return; im.dataset.drawn = '1'; // 마지막으로 캔버스에 직접 그려 봄
+    const head = im.src.slice(0, 15) + ' ' + im.src.length;
+    fetch(im.dataset.comic).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => {
+      const cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.className = 'comic-cv'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', im.alt);
+      cv.getContext('2d').drawImage(bm, 0, 0); im.replaceWith(cv);
+    }).catch(x => comicFail(im, '그리기 ' + head + ' ' + x.message));
   }, true);
   function comicCard(c) {
     const p = c.panels[0];
