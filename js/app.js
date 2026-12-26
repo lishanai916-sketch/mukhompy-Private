@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.12';
+  const VERSION = '1.7.13';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -520,9 +520,22 @@
   /* ---------------- 설교 만화 (js/comics.js) ---------------- */
   const COMICS = (window.MH_COMICS || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const comicsSoFar = () => COMICS.filter(c => c.date <= todayStr());
+  const comicImg = (c, p, alt, lazy) => `<img src="img/sermon/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" style="aspect-ratio:${p.w}/${p.h}" alt="${esc(alt)}"${lazy ? ' loading="lazy"' : ''} data-comic>`;
+  // 그림을 못 받으면 한 번 더 받아 보고, 그래도 안 되면 까닭과 다시 받는 버튼을 보여 줌
+  document.addEventListener('error', e => {
+    const im = e.target; if (!(im instanceof HTMLImageElement) || !im.hasAttribute('data-comic')) return;
+    const src = im.getAttribute('src').split('?')[0];
+    if (!im.dataset.again) { im.dataset.again = '1'; setTimeout(() => { im.src = src + '?r=' + Date.now(); }, 700); return; }
+    const box = im.closest('.comic'); if (!box || $('.comic-fail', box.parentNode)) return;
+    const n = document.createElement('div'); n.className = 'card yellow small stack comic-fail';
+    n.innerHTML = '<span>그림을 불러오지 못했어. <span class="tiny" data-why></span></span><button type="button" class="btn small primary">다시 불러오기</button>';
+    $('button', n).onclick = () => { n.remove(); $$('img[data-comic]', box).forEach(x => { if (!x.naturalWidth) { x.loading = 'eager'; x.src = x.getAttribute('src').split('?')[0] + '?r=' + Date.now(); } }); };
+    box.before(n);
+    fetch(src, { cache: 'no-store' }).then(r => r.blob().then(b => { $('[data-why]', n).textContent = `(${r.status} ${b.type} ${b.size})`; })).catch(x => { $('[data-why]', n).textContent = `(${x.message})`; });
+  }, true);
   function comicCard(c) {
     const p = c.panels[0];
-    return `<a class="card comic-card" href="#/comic?d=${c.date}"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="" loading="lazy">
+    return `<a class="card comic-card" href="#/comic?d=${c.date}">${comicImg(c, p, '', true)}
       <span class="tiny muted">💬 설교 만화 · ${prettyDate(c.date)}</span><b>${esc(c.title)}</b><span class="btn small primary">만화 보기</span></a>`;
   }
   function homeComic() { // 설교한 주일부터 일주일 동안
@@ -537,7 +550,7 @@
       <a class="small" href="#/message">← Message 목록</a>
       <h2 class="sec-title">💬 ${esc(c.title)} <small>${prettyDate(c.date)} 주일 설교</small></h2>
       <p class="tiny muted" style="margin:0">그림을 누르면 크게 볼 수 있어.</p>
-      <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"${p.join ? ' class="join"' : ''}><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}" ${i > 1 ? 'loading="lazy"' : ''}></button>`).join('')}</div>
+      <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"${p.join ? ' class="join"' : ''}>${comicImg(c, p, p.alt, i > 1)}</button>`).join('')}</div>
       ${(c.pages || []).length ? `<div class="row small"><span>원본으로 보기</span>${c.pages.map((p, i) => `<button type="button" class="btn small" data-page="${i}">${i + 1}쪽</button>`).join('')}</div>` : ''}
       ${s ? `<a class="btn small" href="#/sermon?d=${s.date}" style="align-self:flex-start">${sermonLabel(s)}</a>` : ''}
       <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a>
@@ -545,7 +558,7 @@
   }
   function mountComic(main, r) {
     const c = COMICS.find(x => x.date === r.params.get('d'));
-    const zoom = (p, alt) => modal('크게 보기', `<div class="comic-zoom" tabindex="0"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(alt)}"></div>`);
+    const zoom = (p, alt) => modal('크게 보기', `<div class="comic-zoom" tabindex="0">${comicImg(c, p, alt)}</div>`);
     $$('[data-panel]', main).forEach(b => b.onclick = () => { const p = c.panels[Number(b.dataset.panel)]; zoom(p, p.alt); });
     $$('[data-page]', main).forEach(b => b.onclick = () => { const i = Number(b.dataset.page); zoom(c.pages[i], `${c.title} 원본 ${i + 1}쪽`); });
   }
