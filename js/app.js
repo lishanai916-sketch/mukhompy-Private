@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.3';
+  const VERSION = '1.8.0';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -557,7 +557,10 @@
   const BOOK = {}; D.BIBLE_BOOKS.forEach(([c, n, k]) => { BOOK[c] = { n, k }; });
   let shareKind = 'qt', shareFilter = 'all';
   function readLabel(rd) { const b = BOOK[rd.b]; return `${b ? b.n : rd.n} ${rd.from}${rd.to > rd.from ? '–' + rd.to : ''}장`; }
-  function readTotal() { return Object.values(S.reading || {}).reduce((a, v) => a + v.length, 0); }
+  function readTotal() { // 여기서 인증한 장 + 말씀읽기(/malsseum)에서 체크한 장, 겹치면 한 번만
+    let ext = {}; try { ext = JSON.parse(localStorage.getItem('malsseum:read') || '{}') || {}; } catch (e) { ext = {}; }
+    return Object.keys(BOOK).reduce((a, b) => a + new Set([].concat((S.reading || {})[b] || [], Array.isArray(ext[b]) ? ext[b] : [])).size, 0);
+  }
   function markRead(code, from, to) {
     S.reading = S.reading || {};
     const set = new Set(S.reading[code] || []);
@@ -572,6 +575,20 @@
     const i = D.BIBLE_BOOKS.findIndex(x => x[0] === last.read.b);
     return { b: D.BIBLE_BOOKS[(i + 1) % 66][0], ch: 1 };
   }
+  /* ---------- 말씀읽기 (/malsseum): 2027 성경 1독 읽기표, 타이머, 녹음 ---------- */
+  let mPlan = null;
+  function malsseumRange() {
+    if (!mPlan) return '';
+    const t = todayStr(); const day = mPlan.find(x => x[0] === t);
+    if (t < mPlan[0][0]) return `${prettyDate(mPlan[0][0])}에 마태복음부터 시작해!`;
+    if (!day) return '';
+    return day[1].length ? '오늘 말씀: ' + day[1].map(([b, a, z]) => readLabel({ b: D.BIBLE_BOOKS[b - 1][0], from: a, to: z })).join(', ') : '오늘은 밀린 말씀을 읽는 날이야.';
+  }
+  function malsseumCard() {
+    if (!mPlan) fetch('/malsseum/plan.json').then(x => x.json()).then(x => { mPlan = x; $$('[data-mrange]').forEach(el => { el.textContent = malsseumRange(); }); }).catch(() => {});
+    return `<div class="card yellow small stack"><span>🎙️ <b>2027 성경 1독 · 말씀읽기</b></span><span data-mrange>${esc(malsseumRange())}</span>
+      <a class="btn primary block" href="/malsseum">오늘 말씀 읽고 녹음하기</a></div>`;
+  }
   function viewShare(r) {
     const from = r.params.get('from');
     const e = S.entries[from] || S.entries[todayStr()];
@@ -582,16 +599,17 @@
         <a class="chip" href="#/share" aria-pressed="${shareKind === 'qt'}">✍️ 은혜나눔</a>
         <a class="chip" href="#/read" aria-pressed="${shareKind === 'read'}">📚 성경통독 인증</a>
       </div>
+      ${shareKind === 'read' ? malsseumCard() : ''}
       ${shareKind === 'qt'
         ? `<div class="card paper small">오늘 말씀 <b>${esc(plan.ref)}</b> · ${esc(plan.title)}<br>묵상을 올리고 친구들의 나눔을 읽어 봐. <b>공개글</b>은 청소년부 친구들 모두에게, <b>비밀글</b>은 선생님(관리자)에게만 보여.</div>`
         : (() => { const nx = nextRead(); const tot = readTotal(); return `<div class="card mint small stack"><span>📚 <b>성경통독</b> · 오늘 읽은 범위를 올리고 친구들과 서로 응원해. ‘이어 읽기’를 누르면 성경 앱(YouVersion)에서 그 장이 열려. 읽고 돌아와서 인증해 줘.</span>
           <span>내 통독 진도 <b>${tot}</b> / 1189장 (${(tot / 11.89).toFixed(1)}%)</span><div class="read-bar"><span style="width:${Math.min(100, tot / 11.89)}%"></span></div>
           <a class="btn small" href="${bibleUrl(nx.b, nx.ch)}" target="_blank" rel="noopener" style="align-self:flex-start">📖 이어 읽기: ${esc(BOOK[nx.b].n)} ${nx.ch}장 ↗</a></div>`; })()}
       <div class="card">
-        ${shareKind === 'read' ? (() => { const nx = nextRead(); return `<div class="read-pick">
+        ${shareKind === 'read' ? (() => { const pre = BOOK[r.params.get('b')] ? { b: r.params.get('b'), ch: Number(r.params.get('f')) || 1, to: Number(r.params.get('t')) || 1 } : null; const nx = pre || nextRead(); return `<div class="read-pick">
           <label class="field">읽은 책<select class="input" id="rd-book">${D.BIBLE_BOOKS.map(([c, n]) => `<option value="${c}" ${c === nx.b ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
           <label class="field">시작 장<input class="input" type="number" inputmode="numeric" id="rd-from" min="1" value="${nx.ch}"></label>
-          <label class="field">끝 장<input class="input" type="number" inputmode="numeric" id="rd-to" min="1" value="${nx.ch}"></label>
+          <label class="field">끝 장<input class="input" type="number" inputmode="numeric" id="rd-to" min="1" value="${nx.to || nx.ch}"></label>
         </div>`; })() : ''}
         <label class="field">${shareKind === 'read' ? '한 줄 느낀 점 (선택)' : '오늘의 묵상 나눔'} <span class="tiny muted" id="sh-count">0/${SHARE_MAX}</span>
           <textarea class="input" id="sh-text" rows="${shareKind === 'read' ? 3 : 6}" maxlength="${SHARE_MAX}" placeholder="${shareKind === 'read' ? '읽으면서 마음에 남은 장면이나 구절을 적어 줘.' : '오늘 말씀에서 받은 마음, 다짐, 기도 제목을 나눠 줘.'}">${esc(shareKind === 'qt' && from && e ? entryToText(e) : '')}</textarea></label>
@@ -1010,6 +1028,7 @@
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
       ${sermonCard(sermonFor(today))}
+      ${malsseumCard()}
       ${applyCard()}
       <div class="m-only card">${miniCalHtml()}</div>
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>
@@ -2186,6 +2205,7 @@
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판 서버에 저장돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
       <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·오늘 말씀 장절과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
+      <div><b>🎙️ 말씀읽기 녹음</b><br>읽은 기록과 목소리 녹음은 이 기기 브라우저 안에만 저장돼. 선생님도 볼 수 없어. ‘카톡으로 보내기’를 누르고 네가 직접 대화방을 골라야만 그 방으로 가고, 보낸 녹음은 그 방 사람들이 모두 들을 수 있어. 녹음은 말씀읽기의 ‘내 녹음’에서 하나씩 지울 수 있어.</div>
       <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
       <div><b>어디에 저장해?</b><br>나눔에 올린 글을 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
       <div><b>받지 않는 정보</b><br>실명, 생년월일, 전화번호, 이메일, 학교, 위치. 그래서 만 14세 미만도 보호자 동의 없이 쓸 수 있도록 개인정보를 아예 모으지 않게 만들었어.</div>
@@ -2209,6 +2229,7 @@
     S.profile.avatar = f ? f.avatar : D.AVATARS[0]; save();
   }
   window.addEventListener('hashchange', () => { praisePlaying = false; const mr = document.getElementById('modal-root'); if (mr) mr.innerHTML = ''; if (route().name === 'qt' && qt && qt.step === 'done') { qt = null; } render(); });
+  window.addEventListener('pageshow', e => { if (e.persisted && unlocked && route().name === 'read') render(); }); // 말씀읽기에서 뒤로 왔을 때 진도 새로 세기
   applySettings();
   render();
   if (S.timer) renderFocus(); // 카이로스 중에 앱을 다시 열면 집중 화면으로
