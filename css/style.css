@@ -240,7 +240,7 @@ textarea.input { min-height: 88px; resize: vertical; }
 .word-card .wc-key { background: var(--yellow); border-left: 4px solid var(--accent); padding: 8px 10px; border-radius: 6px; }
 .word-card .wc-note { font-size: .9rem; }
 
-/* ---------- 오늘의 큐티 메시지 ---------- */
+/* ---------- Jesus Calling ---------- */
 .daily-card { border: 2px solid var(--frame-dark); border-radius: 12px; background: var(--paper); padding: 14px; display: grid; gap: 10px; }
 .dc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .8rem; }
 .dc-verse { margin: 0; font-size: 1.08rem; line-height: 1.75; }
@@ -621,3 +621,30 @@ html.focus-lock, html.focus-lock body { overflow: hidden; }
 .sermon-card a:not(.btn) { color: #8a5a00; }
 .sermon-card .btn { color: #2b2118; background: #fff; }
 .bgm-pill { color: #2b2118 !important; }
+
+/* 설교 만화 */
+.comic-card { display: grid; gap: 6px; text-decoration: none; color: inherit; }
+.comic-card img { width: 100%; height: auto; max-height: 260px; object-fit: cover; object-position: top; border-radius: 6px; }
+.comic-card .btn { justify-self: start; }
+.comic { display: grid; gap: 10px; }
+.comic button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.comic .join { margin-top: -10px; }
+.comic img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.comic-zoom { overflow: auto; max-height: 74vh; -webkit-overflow-scrolling: touch; }
+.comic-zoom img { display: block; width: auto; height: auto; min-width: 150%; max-width: none; }
+
+/* 출석 체크 */
+#att-card:empty { display: none; }
+.att, .att-roster .stack { display: flex; flex-direction: column; gap: 10px; }
+.att-roster .stack { margin-top: 10px; }
+.att-roster summary { cursor: pointer; }
+.att-check { display: flex; gap: 8px; align-items: center; min-height: 34px; cursor: pointer; }
+.att-check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.att-note { border-top: 1px dashed var(--line); padding-top: 8px; }
+.att-link { background: none; border: 0; padding: 6px 0; color: var(--link); font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; }
+.at-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
+.at-p { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper2); color: var(--ink); font: inherit; font-size: .88rem; cursor: pointer; text-align: left; }
+.at-p.on { background: var(--mint); }
+.at-week { width: 100%; border-collapse: collapse; font-size: .82rem; text-align: center; }
+.at-week th, .at-week td { padding: 5px 3px; border-bottom: 1px solid var(--line); }
+.at-week th:first-child, .at-week td:first-child { text-align: left; white-space: nowrap; }

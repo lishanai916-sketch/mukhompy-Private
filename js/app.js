@@ -13,7 +13,7 @@
   function defaultState() {
     return {
       v: 1, profile: null, entries: {}, guestbook: [], draft: null, sample: false,
-      kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [], reading: {},
+      kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [], reading: {}, att: null,
       settings: { theme: 'auto', fs: 'm', pinHash: null, pinSalt: null, charStyle: 'art' }
     };
   }
@@ -363,10 +363,10 @@
     { id: 'home', label: '홈', ico: '🏠' },
     { id: 'church', label: 'Youth 소식', ico: '📢' },
     { id: 'message', label: 'Message', ico: '🕯️' },
-    { id: 'qt', label: '카이로스QT', ico: '⏳' },
-    { id: 'diary', label: '동행일기', ico: '📅' },
-    { id: 'share', label: '은혜나눔', ico: '📝' },
     { id: 'read', label: '성경통독', ico: '📚' },
+    { id: 'qt', label: '카이로스QT', ico: '⏳' },
+    { id: 'diary', label: '마음일기', ico: '📅' },
+    { id: 'share', label: '은혜나눔', ico: '📝' },
     { id: 'praise', label: '찬양플리', ico: '🎵' },
     { id: 'guest', label: '방명록', ico: '💌' },
     { id: 'settings', label: '설정', ico: '⚙️' }
@@ -393,12 +393,12 @@
 
     const views = {
       home: [viewHome, mountHome], qt: [viewQt, mountQt], diary: [viewDiary, mountDiary],
-      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [r => { shareKind = 'qt'; return viewShare(r); }, mountShare], read: [r => { shareKind = 'read'; return viewShare(r); }, mountShare], message: [viewMessage, null], praise: [viewPraise, mountChurch], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
+      guest: [viewGuest, mountGuest], settings: [viewSettings, mountSettings], share: [r => { shareKind = 'qt'; return viewShare(r); }, mountShare], read: [r => { shareKind = 'read'; return viewShare(r); }, mountShare], message: [viewMessage, null], praise: [viewPraise, mountChurch], admin: [viewAdmin, mountAdmin], sermon: [viewSermon, null], comic: [viewComic, mountComic], walk: [viewWalk, mountWalk], church: [viewChurch, mountChurch],
       help: [() => `<h2 class="sec-title">도움이 필요할 때</h2>${helpHtml()}`, null],
       privacy: [viewPrivacy, null], season: [viewSeason, null]
     };
     const v = views[r.name] || views.home;
-    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name === 'sermon' ? 'message' : r.name === 'season' ? 'home' : r.name, v[0](r));
+    app.innerHTML = shell(r.name === 'walk' ? 'diary' : r.name === 'admin' ? 'settings' : r.name === 'sermon' || r.name === 'comic' ? 'message' : r.name === 'season' ? 'home' : r.name, v[0](r));
     mountShell();
     if (v[1]) v[1]($('#main'), r);
   }
@@ -406,7 +406,7 @@
   function frameOnly(inner) {
     return `<div class="hompy"><div class="topbar"><div class="counter">${seasonPill()}<span>묵상홈피</span></div><div class="hompy-title">사랑하는교회 청소년 홈피</div></div>
       <div class="book solo" style="grid-template-columns:1fr"><main class="main" id="main">${inner}</main></div></div>
-      <p class="footer-note">일기는 이 기기에만, 나눔에 올린 글만 청소년부 게시판에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a></p>`;
+      <p class="footer-note">일기는 이 기기에만, 나눔 글과 출석 체크만 청소년부 서버에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a></p>`;
   }
 
   function shell(active, inner) {
@@ -439,7 +439,7 @@
         <main class="main" id="main">${S.sample ? `<div class="card pink small" style="margin-bottom:10px">지금은 <b>샘플 데이터</b>로 둘러보는 중이야. <button class="btn small" data-clear-sample>샘플 지우고 시작</button></div>` : ''}${inner}</main>
       </div>
     </div>
-    <p class="footer-note">🔒 일기는 이 기기에만, 나눔에 올린 글만 청소년부 게시판에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>말씀: YouVersion '${D.PLAN_NAME}' 플랜 링크 · 폰트: 갈무리(OFL)</p>`;
+    <p class="footer-note">🔒 일기는 이 기기에만, 나눔 글과 출석 체크만 청소년부 서버에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>말씀: YouVersion '${D.PLAN_NAME}' 플랜 링크 · 폰트: 갈무리(OFL)</p>`;
   }
   function mountShell() {
     $$('[data-share-hompy]').forEach(b => { b.onclick = shareHompy; });
@@ -514,9 +514,42 @@
       ${full && s.preached && s.preached.joy ? `<div class="small">💡 ${esc(s.preached.joy.replace(/^한 줄 요약:\s*/, ''))}</div>` : ''}
       ${full && s.preached && s.preached.study ? `<details class="word-study small"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${s.preached.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
-      ${full ? '' : `<a class="btn small" href="#/message" style="align-self:flex-start">🕯️ Message에서 설교 핵심 보기 →</a>`}
+      ${full ? '' : `<a class="btn small" href="#/message" style="align-self:flex-start">${s.brief ? '🕯️ Message에서 본문과 나눔 보기 →' : '🕯️ Message에서 설교 핵심 보기 →'}</a>`}
     </div>`;
   }
+  /* ---------------- 설교 만화 (js/comics.js) ---------------- */
+  const COMICS = (window.MH_COMICS || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const comicsSoFar = () => COMICS.filter(c => c.date <= todayStr());
+  function comicCard(c) {
+    const p = c.panels[0];
+    return `<a class="card comic-card" href="#/comic?d=${c.date}"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="" loading="lazy">
+      <span class="tiny muted">💬 설교 만화 · ${prettyDate(c.date)}</span><b>${esc(c.title)}</b><span class="btn small primary">만화 보기</span></a>`;
+  }
+  function homeComic() { // 설교한 주일부터 일주일 동안
+    const c = comicsSoFar()[0];
+    return c && diffDays(c.date, todayStr()) < 7 ? comicCard(c) : '';
+  }
+  function viewComic(r) {
+    const c = comicsSoFar().find(x => x.date === r.params.get('d'));
+    if (!c) return '<div class="stack"><p>만화를 찾지 못했어요.</p><a class="btn small" href="#/message">← Message 목록</a></div>';
+    const s = (SM.sermons || []).find(x => x.date === c.date);
+    return `<div class="stack">
+      <a class="small" href="#/message">← Message 목록</a>
+      <h2 class="sec-title">💬 ${esc(c.title)} <small>${prettyDate(c.date)} 주일 설교</small></h2>
+      <p class="tiny muted" style="margin:0">그림을 누르면 크게 볼 수 있어.</p>
+      <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"${p.join ? ' class="join"' : ''}><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}" ${i > 1 ? 'loading="lazy"' : ''}></button>`).join('')}</div>
+      ${(c.pages || []).length ? `<div class="row small"><span>원본으로 보기</span>${c.pages.map((p, i) => `<button type="button" class="btn small" data-page="${i}">${i + 1}쪽</button>`).join('')}</div>` : ''}
+      ${s ? `<a class="btn small" href="#/sermon?d=${s.date}" style="align-self:flex-start">${sermonLabel(s)}</a>` : ''}
+      <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a>
+    </div>`;
+  }
+  function mountComic(main, r) {
+    const c = COMICS.find(x => x.date === r.params.get('d'));
+    const zoom = (p, alt) => modal('크게 보기', `<div class="comic-zoom" tabindex="0"><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(alt)}"></div>`);
+    $$('[data-panel]', main).forEach(b => b.onclick = () => { const p = c.panels[Number(b.dataset.panel)]; zoom(p, p.alt); });
+    $$('[data-page]', main).forEach(b => b.onclick = () => { const i = Number(b.dataset.page); zoom(c.pages[i], `${c.title} 원본 ${i + 1}쪽`); });
+  }
+  const sermonLabel = s => s.brief ? '📖 본문과 나눔 보기' : '📜 설교 전문 보기';
   function viewSermon(r) {
     const s = (SM.sermons || []).find(x => x.date === r.params.get('d')) || sermonFor(todayStr());
     if (!s) return '<p>설교가 아직 없어요.</p>';
@@ -524,8 +557,8 @@
     const sl = s.slides; const pr = s.preached;
     return `<div class="stack">
       <a class="small" href="#/message">← Message 목록</a>
-      <div class="tiny muted">${esc(SM.series || '')}</div>
-      <h2 class="sec-title">🕯️ ${esc(s.week)} · ${esc(s.candle)} <small>${prettyDate(s.date)}</small></h2>
+      <div class="tiny muted">${esc(s.series || SM.series || '')}</div>
+      <h2 class="sec-title">🕯️ ${esc([s.week, s.candle].filter(Boolean).join(' · '))} <small>${prettyDate(s.date)}</small></h2>
       <div class="card yellow stack">
         <div class="sermon-title">${esc(s.title)}</div>
         <div class="small">📖 본문 ${esc(s.passage || '')}${s.linked ? `<br>🔗 연결 본문 ${esc(s.linked)}` : ''}</div>
@@ -534,7 +567,8 @@
       </div>
       ${pr && pr.title ? `<div class="card sky stack small"><b>⛪ ${esc(pr.title)}</b><span>함께 읽은 본문: ${pr.passages.map(esc).join(', ')}</span><span>${esc(pr.recap)}</span><ol style="margin:0;padding-left:18px;display:grid;gap:4px">${pr.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>💡 ${esc(pr.joy)}</span>${pr.study ? `<details class="word-study"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${pr.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}<span>${pr.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
       ${sl ? `<div class="card sky stack small"><b>🖼️ ${esc(sl.title)}</b><span>함께 읽은 본문: ${sl.passages.map(esc).join(', ')}</span><ol style="margin:0;padding-left:18px">${sl.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>${sl.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
-      <h3 class="sermon-h">📝 설교 원고</h3>
+      ${comicsSoFar().some(c => c.date === s.date) ? `<a class="btn primary block" href="#/comic?d=${s.date}">💬 이 설교를 만화로 보기</a>` : ''}
+      <h3 class="sermon-h">${s.brief ? '📖 본문 말씀' : '📝 설교 원고'}</h3>
       <div class="sermon-body">${body}</div>
       ${(s.words || []).length ? `<details class="card paper small"><summary><b>원어 포인트</b></summary><ul style="margin:6px 0 0;padding-left:18px">${s.words.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
       ${(s.questions || []).length ? `<div class="card mint stack"><b>💬 나눔 질문</b><ol style="margin:0;padding-left:18px">${s.questions.map(q => `<li class="small">${esc(q)}</li>`).join('')}</ol>
@@ -545,7 +579,7 @@
     </div>`;
   }
 
-  /* ---------------- 오늘의 큐티 메시지 (서버 api/daily, 없으면 js/church.js 의 daily) ---------------- */
+  /* ---------------- Jesus Calling (서버 api/daily, 없으면 js/church.js 의 daily) ---------------- */
   const QUOTE_MAX = 2000;
   let dailyOv = {}; try { dailyOv = JSON.parse(localStorage.getItem('mh-daily') || '{}') || {}; } catch (e) { dailyOv = {}; }
   function dailyFor(ds) { return dailyOv[ds] || (window.MH_CHURCH.daily || []).find(x => x.date === ds) || null; }
@@ -558,8 +592,8 @@
   }
   function dailyCard(m) { // 메시지가 없는 날은 카드 자체가 없다
     if (!m) return '';
-    return `<article class="daily-card" aria-label="오늘의 큐티 메시지">
-      <div class="dc-head"><b>🌿 오늘의 큐티 메시지</b><span>${prettyDate(m.date)}</span></div>
+    return `<article class="daily-card" aria-label="Jesus Calling">
+      <div class="dc-head"><b>🌿 Jesus Calling</b><span>${prettyDate(m.date)}</span></div>
       ${m.verse ? `<p class="dc-verse">${esc(m.verse)}</p>` : ''}
       ${m.ref ? `<div class="dc-ref">${esc(m.ref)}${m.ver === 'krv' ? ' <span class="muted">개역한글</span>' : ''}</div>` : ''}
       ${m.quote ? `<blockquote class="dc-quote">${String(m.quote).split(/\n\s*\n/).map(t => `<p>${esc(t.trim())}</p>`).join('')}<cite>${[m.author, m.book ? `『${m.book}』${m.publisher ? ` (${m.publisher})` : ''}` : ''].filter(Boolean).map(esc).join(', ')}</cite></blockquote>` : ''}
@@ -588,7 +622,7 @@
     if (r) { const rest = t.slice(r.end).replace(/^[\s)\].,]+/, ''); t = rest.length > 10 ? rest : t.slice(0, r.at).replace(/[\s([]+$/, ''); }
     return t.trim();
   }
-  // 관리자: 날짜별 큐티 메시지 올리기
+  // 관리자: 날짜별 Jesus Calling 올리기
   async function drawDailyEditor(box, key) {
     const res = await api('GET', '/api/daily?all=1', null, key);
     const days = res.ok && res.data.days ? res.data.days : {};
@@ -598,14 +632,14 @@
       const cur = get(date); const last = Object.values(days).sort((a, b) => b.updatedAt - a.updatedAt)[0] || (window.MH_CHURCH.daily || [])[0] || {};
       const m = cur || { book: last.book, author: last.author, publisher: last.publisher }; let ver = m.ver || '';
       const coming = Object.keys(days).filter(d => d >= todayStr()).sort();
-      box.innerHTML = `<h2 class="sec-title">🌿 큐티 메시지 올리기 <small>그 날짜가 되면 홈 맨 위에 보여요</small></h2>
+      box.innerHTML = `<h2 class="sec-title">🌿 Jesus Calling 올리기 <small>그 날짜가 되면 홈 맨 위에 보여요</small></h2>
         <div class="card stack">
           ${res.ok ? '' : `<p class="small" style="margin:0">${esc(res.data.message || '불러오지 못했어요')}</p>`}
           <label class="field">보여 줄 날짜<input class="input" type="date" id="dq-date" value="${date}"></label>
           <label class="field">책에서 옮긴 글 붙여넣기 <span class="tiny muted">붙여 넣으면 아래 칸이 저절로 채워져요</span><textarea class="input" id="dq-paste" rows="4" placeholder="오늘 옮겨 적은 글을 통째로 붙여 넣으세요"></textarea></label>
           <label class="field">말씀 장절<input class="input" type="text" id="dq-ref" maxlength="40" value="${esc(m.ref || '')}" placeholder="예: 사 64:4"></label>
           <label class="field">말씀 본문 <span class="tiny muted">장절을 적으면 개역한글로 채워져요</span><textarea class="input" id="dq-verse" rows="3" maxlength="400">${esc(m.verse || '')}</textarea></label>
-          <label class="field">큐티 메시지 <span class="tiny muted" id="dq-count"></span><textarea class="input" id="dq-quote" rows="8" maxlength="${QUOTE_MAX}">${esc(m.quote || '')}</textarea></label>
+          <label class="field">메시지 <span class="tiny muted" id="dq-count"></span><textarea class="input" id="dq-quote" rows="8" maxlength="${QUOTE_MAX}">${esc(m.quote || '')}</textarea></label>
           <label class="field">생각해 보기 질문 (선택) <span class="tiny muted">책 글 말고 직접 쓴 질문</span><input class="input" type="text" id="dq-question" maxlength="200" value="${esc(m.question || '')}"></label>
           <label class="field">책 제목<input class="input" type="text" id="dq-book" maxlength="40" value="${esc(m.book || '')}"></label>
           <label class="field">지은이<input class="input" type="text" id="dq-author" maxlength="30" value="${esc(m.author || '')}"></label>
@@ -633,7 +667,7 @@
       el('#dq-save').onclick = async () => {
         const v = id => el(id).value.trim();
         const day = { date, ref: v('#dq-ref'), verse: v('#dq-verse'), ver, quote: v('#dq-quote'), question: v('#dq-question'), book: v('#dq-book'), author: v('#dq-author'), publisher: v('#dq-publisher') };
-        if (!day.verse && !day.quote) { toast('말씀이나 큐티 메시지를 넣어 주세요'); return; }
+        if (!day.verse && !day.quote) { toast('말씀이나 메시지를 넣어 주세요'); return; }
         if (day.quote && !day.book) { toast('책 제목을 넣어 주세요'); return; }
         const r = await api('POST', '/api/daily', { day }, key);
         if (!r.ok) { toast(r.data.message || '저장하지 못했어요'); return; }
@@ -642,7 +676,7 @@
       };
       const del = el('#dq-del');
       if (del) del.onclick = async () => {
-        if (!(await confirmBox('큐티 메시지 지우기', `${prettyDate(date)} 메시지를 지울까요?`, '지우기', true))) return;
+        if (!(await confirmBox('Jesus Calling 지우기', `${prettyDate(date)} 메시지를 지울까요?`, '지우기', true))) return;
         const r = await api('DELETE', `/api/daily?date=${date}`, null, key);
         if (!r.ok) { toast(r.data.message || '지우지 못했어요'); return; }
         delete days[date]; delete dailyOv[date]; toast('지웠어요'); fill(date);
@@ -849,13 +883,144 @@
     };
   }
 
+  /* ---------------- 출석 체크 ---------------- */
+  // 반과 이름은 이 기기(S.att)와 출석 서버에만 남는다. 명단은 관리자 화면에서만 받아 온다 (api/attend.js)
+  let attInfo = null; // { open, classes } 홈을 열 때 한 번만 확인
+  const attDone = () => (S.att && S.att.last && S.att.last.date === todayStr() ? S.att.last : null);
+  function linkClass(classes) { // 말씀읽기 반별 링크(?ban=m2b)로 들어온 적이 있으면 그 반을 먼저 골라 둔다
+    let b = ''; try { b = JSON.parse(localStorage.getItem('ms.ban')) || ''; } catch (e) { /* */ }
+    return classes.includes(b) ? b : '';
+  }
+  async function mountAttend(box) {
+    if (!box || S.sample) return;
+    if (!attInfo) { const r = await api('GET', '/api/attend'); if (!r.ok) return; attInfo = r.data; }
+    if (attInfo.open && box.isConnected) drawAttend(box);
+  }
+  function drawAttend(box, edit) {
+    const done = attDone(); const a = S.att && attInfo.classes.includes(S.att.c) ? S.att : null;
+    if (done && a && !edit) {
+      box.innerHTML = `<div class="card mint att"><b>✅ 오늘 출석했어! ${esc(a.n)}, 와 줘서 고마워</b>
+        <div class="row between"><span class="small">${done.r ? '📖 성경 읽기도 표시했어' : '오늘 성경도 읽었으면 눌러 줘'}</span>${done.r ? '' : '<button class="btn small" id="att-read">📖 성경도 읽었어요</button>'}</div></div>`;
+      const rd = $('#att-read', box); if (rd) rd.onclick = () => sendAttend(box, a.c, a.n, true, rd);
+      return;
+    }
+    if (a && !edit) {
+      box.innerHTML = `<div class="card yellow att"><b>🙋 ${esc(a.n)}, 오늘 왔구나!</b>
+        <button class="btn primary block" id="att-go">오늘 왔어요</button>
+        <div class="row between"><label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label><button class="att-link" id="att-edit">${esc(a.c)} ${esc(a.n)} 바꾸기</button></div></div>`;
+      $('#att-go', box).onclick = e => sendAttend(box, a.c, a.n, $('#att-r', box).checked, e.currentTarget);
+      $('#att-edit', box).onclick = () => drawAttend(box, true);
+      return;
+    }
+    let cls = (a && a.c) || linkClass(attInfo.classes);
+    box.innerHTML = `<div class="card yellow att"><b>🙋 출석 체크</b>
+      <div class="field small">우리 반</div><div class="chips">${attInfo.classes.map(c => `<button type="button" class="chip" data-att-c="${esc(c)}" aria-pressed="${c === cls}">${esc(c)}</button>`).join('')}</div>
+      <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="att-n" maxlength="12" autocomplete="off" value="${esc((a && a.n) || '')}"></label>
+      <label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label>
+      <div class="att-note tiny">반, 이름, 온 날짜와 시각, 성경 읽기 표시가 청소년부 서버에 90일 동안 저장되고 <b>담당 선생님만</b> 볼 수 있어. 안 해도 홈피는 그대로 쓸 수 있어. <a href="#/privacy">자세히</a>
+        <label class="att-check"><input type="checkbox" id="att-ok"> 읽었고 동의해. 만 14세 미만이면 보호자도 동의하셨어.</label></div>
+      <button class="btn primary block" id="att-go">오늘 왔어요</button>${a ? '<button class="att-link" id="att-back">취소</button>' : ''}</div>`;
+    $$('[data-att-c]', box).forEach(b => b.onclick = () => { cls = b.dataset.attC; $$('[data-att-c]', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    $('#att-go', box).onclick = e => {
+      const n = $('#att-n', box).value.trim();
+      if (!cls) { toast('반을 골라 줘'); return; }
+      if (!n) { toast('이름을 적어 줘'); $('#att-n', box).focus(); return; }
+      if (!$('#att-ok', box).checked) { toast('안내를 읽고 동의에 체크해 줘'); return; }
+      sendAttend(box, cls, n, $('#att-r', box).checked, e.currentTarget);
+    };
+    const back = $('#att-back', box); if (back) back.onclick = () => drawAttend(box);
+  }
+  async function sendAttend(box, c, n, read, btn) {
+    btn.disabled = true;
+    const r = await api('POST', '/api/attend', { code: S.joined && S.joined.code, cls: c, name: n, read, agree: true });
+    if (!r.ok) {
+      btn.disabled = false;
+      toast(r.data.error === 'code' ? '입장 코드가 바뀌었어. 선생님께 새 코드를 받아 다시 들어와 줘' : r.data.message || '출석을 보내지 못했어. 다시 눌러 줘');
+      return;
+    }
+    const d = attDone();
+    S.att = { c, n, last: { date: r.data.date, r: read || !!(d && S.att.n === n && d.r) } };
+    save(); toast(read ? '출석과 성경 읽기를 표시했어!' : '출석했어! 🙌'); drawAttend(box);
+  }
+
+  // 관리자: 날짜별·반별 출석, 명단 넣기
+  function drawAttendAdmin(box, key) {
+    let v = null, date = todayStr(), mode = 'day';
+    const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const head = '<h2 class="sec-title">🙋 출석 <small>선생님만 볼 수 있어요</small></h2>';
+    const load = async () => {
+      const r = await api('GET', `/api/attend?week=${date}`, null, key);
+      if (!r.ok) { box.innerHTML = `${head}<div class="card pink small">${esc(r.data.message || '출석을 불러오지 못했어요.')}</div>`; return; }
+      v = r.data; if (date > v.today) date = v.today; draw();
+    };
+    const move = async d => { if (d > v.today) return; date = d; if (v.days.includes(d)) draw(); else await load(); };
+    const rosterForm = () => {
+      const txt = v.classes.map(c => `${c.n}: ${c.m.map(p => p.n).join(', ')}`).join('\n');
+      return `<details class="card att-roster" ${v.classes.length ? '' : 'open'}><summary><b>📋 명단 ${v.classes.length ? '고치기' : '넣기'}</b></summary><div class="stack">
+        <p class="small" style="margin:0">한 줄에 한 반씩, 반 이름 뒤에 <b>:</b> 를 넣고 이름을 쉼표로 나눠 적어 주세요. 저장하면 아이들 홈에 출석 체크가 나타나요.</p>
+        <textarea class="input" id="at-roster" rows="7" placeholder="중2 남: 홍길동, 김철수&#10;중2 여: 김영희">${esc(txt)}</textarea>
+        <p class="tiny muted" style="margin:0">아이들에게는 <b>반 이름만</b> 보이고 명단은 보이지 않아요. 그래서 반 이름에 선생님이나 아이 이름은 쓰지 마세요. 만 14세 미만은 보호자 동의를 받은 아이만 넣어 주세요. 명단에서 뺀 아이의 지난 출석은 더 보이지 않아요.</p>
+        <div class="row"><button class="btn primary" id="at-save">💾 명단 저장</button><button class="btn danger small" id="at-wipe">명단과 출석 모두 지우기</button></div></div></details>`;
+    };
+    const dayHtml = () => v.classes.map(c => {
+      const got = v.present[date] || {}; const n = c.m.filter(p => got[p.id]).length;
+      const row = p => { const x = got[p.id]; return `<button type="button" class="at-p${x ? ' on' : ''}" data-at="${p.id}" aria-pressed="${!!x}"><span>${x ? '✅' : '⬜'} ${esc(p.n)}</span><span class="tiny">${x ? `${x.a ? '선생님 표시' : hm(x.t)}${x.r ? ' · 📖' : ''}` : '아직'}</span></button>`; };
+      return `<div class="card"><div class="row between"><b>${esc(c.n)}</b><span class="pill">${n} / ${c.m.length}명</span></div><div class="at-list">${c.m.filter(p => !got[p.id]).concat(c.m.filter(p => got[p.id])).map(row).join('') || '<span class="small muted">아직 이름이 없어요.</span>'}</div></div>`;
+    }).join('');
+    const weekHtml = () => v.classes.map(c => `<div class="card"><b>${esc(c.n)}</b><div class="table-wrap"><table class="at-week"><thead><tr><th>이름</th>${v.days.map(d => `<th>${DOW[parseYmd(d).getDay()]}<br>${parseYmd(d).getDate()}</th>`).join('')}<th>합</th></tr></thead>
+      <tbody>${c.m.map(p => { const xs = v.days.map(d => (v.present[d] || {})[p.id]); return `<tr><td>${esc(p.n)}</td>${xs.map((x, i) => `<td>${x ? (x.r ? '📖' : '✅') : v.days[i] > v.today ? '' : '·'}</td>`).join('')}<td><b>${xs.filter(Boolean).length}</b></td></tr>`; }).join('')}</tbody></table></div></div>`).join('');
+    const draw = () => {
+      const all = v.classes.flatMap(c => c.m); const got = v.present[date] || {}; const here = all.filter(p => got[p.id]);
+      const wk = mode === 'week'; const step = wk ? 7 : 1;
+      const unk = (wk ? v.days : [date]).flatMap(d => (v.unknown[d] || []).map(x => ({ ...x, d })));
+      const next = addDays(date, step) > v.today && !(wk && v.days[6] < v.today);
+      box.innerHTML = head + (v.classes.length ? `
+        <div class="row between"><div class="row"><button class="btn small" id="at-prev" aria-label="이전">◀</button><b>${wk ? [v.days[0], v.days[6]].map(d => prettyDate(d).replace(/ \(.*/, '')).join(' ~ ') : prettyDate(date) + (date === v.today ? ' 오늘' : '')}</b><button class="btn small" id="at-next" aria-label="다음" ${next ? 'disabled' : ''}>▶</button></div>
+          <div class="chips"><button type="button" class="chip" data-m="day" aria-pressed="${!wk}">하루</button><button type="button" class="chip" data-m="week" aria-pressed="${wk}">한 주</button><button type="button" class="chip" id="at-re">새로고침</button></div></div>
+        ${wk ? '<p class="tiny muted" style="margin:0">✅ 왔어요 · 📖 오고 성경도 읽었어요 · 점은 기록 없음</p>' : `<div class="stat-grid"><div class="stat"><b>${here.length}</b><span>왔어요</span></div><div class="stat"><b>${all.length - here.length}</b><span>아직</span></div><div class="stat"><b>${here.filter(p => got[p.id].r).length}</b><span>성경 읽음</span></div></div>`}
+        ${wk ? weekHtml() : dayHtml()}
+        ${unk.length ? `<div class="card pink"><b>명단에 없는 이름</b><p class="tiny" style="margin:4px 0">이름을 잘못 적었거나 새로 온 친구일 수 있어요. 14일 뒤 저절로 지워져요.</p>${unk.map(x => `<div class="row between small"><span>${wk ? prettyDate(x.d) + ' ' : ''}${esc(x.c)} · <b>${esc(x.n)}</b> ${hm(x.t)}${x.r ? ' 📖' : ''}</span><button class="btn small ghost" data-x="${esc(x.id)}" data-xd="${x.d}">지우기</button></div>`).join('')}</div>` : ''}
+        ${wk ? '' : '<p class="tiny muted" style="margin:0">이름을 누르면 선생님이 직접 출석을 표시하거나 지울 수 있어요. 로그인이 없어서 친구가 대신 누를 수도 있으니, 이상하면 아이에게 확인해 주세요.</p>'}` : '') + rosterForm();
+      const on = (id, f) => { const b = $(id, box); if (b) b.onclick = f; };
+      on('#at-prev', () => move(addDays(date, -step)));
+      on('#at-next', () => { const d = addDays(date, step); move(d > v.today ? v.today : d); });
+      on('#at-re', load);
+      $$('[data-m]', box).forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
+      $$('[data-at]', box).forEach(b => b.onclick = async () => {
+        const id = b.dataset.at; const was = (v.present[date] || {})[id]; const p = all.find(x => x.id === id);
+        if (was && !(await confirmBox('출석 지우기', `${prettyDate(date)} ${esc(p.n)} 출석을 지울까요?`, '지우기', true))) return;
+        const r = await api('POST', '/api/attend', { mark: { date, id, on: !was } }, key);
+        if (!r.ok) { toast(r.data.message || '고치지 못했어요'); return; }
+        await load();
+      });
+      $$('[data-x]', box).forEach(b => b.onclick = async () => {
+        const r = await api('DELETE', `/api/attend?date=${b.dataset.xd}&x=${encodeURIComponent(b.dataset.x)}`, null, key);
+        if (!r.ok) { toast(r.data.message || '지우지 못했어요'); return; }
+        await load();
+      });
+      on('#at-save', async () => {
+        const r = await api('POST', '/api/attend', { roster: $('#at-roster', box).value }, key);
+        if (!r.ok) { toast(r.data.message || '저장하지 못했어요'); return; }
+        attInfo = null; toast(r.data.classes.length ? '명단을 저장했어요' : '명단을 비웠어요. 출석 체크가 닫혔어요'); await load();
+      });
+      on('#at-wipe', async () => {
+        if (!(await confirmBox('모두 지우기', '명단과 출석 기록을 모두 지울까요? 되돌릴 수 없어요.', '모두 지우기', true))) return;
+        const r = await api('DELETE', '/api/attend?all=1', null, key);
+        if (!r.ok) { toast(r.data.message || '지우지 못했어요'); return; }
+        attInfo = null; toast('모두 지웠어요'); await load();
+      });
+    };
+    load();
+  }
+
   // 관리자: 공개글 + 비밀글 보기, 글 삭제. 관리자 키는 이 탭(sessionStorage)에만 잠깐 기억.
   function viewAdmin() {
     return `<div class="stack">
-      <h2 class="sec-title">🔑 관리자 · 큐티 메시지·설교·나눔 글</h2>
+      <h2 class="sec-title">🔑 관리자 · 출석·Jesus Calling·설교·나눔 글</h2>
       <p class="small muted" style="margin:0">주일 설교 고치기와 비밀글 보기는 이 화면에서만 할 수 있어요. 관리자 키는 이 브라우저 탭을 닫으면 잊혀요.</p>
       <div class="link-box"><input class="input" type="password" id="ad-key" autocomplete="off" placeholder="관리자 키"><button class="btn primary small" id="ad-go">보기</button></div>
       <div class="chips" id="ad-filter" hidden><button type="button" class="chip" data-f="all" aria-pressed="true">전체</button><button type="button" class="chip" data-f="secret" aria-pressed="false">🔒 비밀글만</button><button type="button" class="chip" data-f="public" aria-pressed="false">🌏 공개글만</button></div>
+      <div id="ad-attend" class="stack"></div>
       <div id="ad-daily" class="stack"></div>
       <div id="ad-sermon" class="stack"></div>
       <div id="ad-list" class="stack"></div>
@@ -932,6 +1097,7 @@
       if (!res.ok) { sessionStorage.removeItem('mh-admin'); $('#ad-list', main).innerHTML = `<p class="small center">${esc(res.data.message || '불러오지 못했어요.')}</p>`; return; }
       sessionStorage.setItem('mh-admin', key);
       posts = res.data.posts || []; $('#ad-filter', main).hidden = false; draw();
+      drawAttendAdmin($('#ad-attend', main), key);
       drawDailyEditor($('#ad-daily', main), key);
       drawSermonEditor($('#ad-sermon', main), key);
     };
@@ -1029,7 +1195,7 @@
       <div class="card sky small">
         🔒 <b>내 묵상 일기는 내 폰에만 저장돼.</b> 내가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판에 올라가. 공개글은 친구들이, 비밀글은 선생님만 볼 수 있어.<br>
         대신 브라우저 데이터를 지우거나 폰을 바꾸면 사라지니까, 가끔 <b>설정 → 백업</b>을 해 줘.<br>
-        실명 말고 <b>닉네임</b>을 써 줘. 이름·연락처·학교 같은 개인정보는 받지 않아.
+        실명 말고 <b>닉네임</b>을 써 줘. 이름은 홈의 <b>출석 체크</b>를 누를 때만 받고 선생님만 볼 수 있어.
       </div>
       <label class="field">홈피에서 쓸 닉네임 (최대 ${MAX.nick}자)
         <input class="input" type="text" id="ob-nick" maxlength="${MAX.nick}" placeholder="예: 말씀새싹" autocomplete="off"></label>
@@ -1166,6 +1332,7 @@
     const mood = te ? moodOf(te.mood) : null;
     const recent = S.guestbook.slice().sort((a, b) => b.savedAt - a.savedAt).slice(0, 2);
     return `<div class="stack">
+      <div id="att-card"></div>
       ${dailyCard(dailyFor(today))}
       ${sermonCard(sermonFor(today))}
       ${malsseumCard()}
@@ -1192,6 +1359,7 @@
     </div>`;
   }
   function mountHome(main) {
+    mountAttend($('#att-card', main));
     mountMiniCal();
     $$('[data-share-hompy]', main).forEach(b => b.onclick = shareHompy);
     $$('[data-ev]', main).forEach(b => b.onclick = () => { const [d, t] = b.dataset.ev.split('|'); eventModal((C.events || []).filter(ev => ev.date === d && ev.title === t), '일정'); });
@@ -1826,7 +1994,7 @@
         ${area('tomorrow', '🌅 내일 예수님과 함께하고 싶은 일', '내일 한 가지')}
         <div class="row between"><span class="tiny muted" id="w-saved">✓ 자동 저장돼 · 이 기기에만</span>${S.walk[walkDate] ? '<button class="btn small danger" id="w-del">이 날 일기 삭제</button>' : ''}</div>
       </div>
-      ${dates.length ? `<h2 class="sec-title">지난 동행 일기</h2><div class="stack">${dates.map(d => { const x = S.walk[d]; const lv = WALK_LEVELS.find(l => l.v === x.level); return `<a class="entry-item" href="#/walk/${d}" style="text-decoration:none;color:inherit"><span class="ei-top"><span>${prettyDate(d)}</span><span>${lv ? '👣 ' + esc(lv.label) : ''}</span></span><span class="ei-apply">${esc((x.moments[0] && x.moments[0].x) || x.thanks || '(순간 기록 없음)')}</span><span class="tiny muted">순간 ${x.moments.length}개</span></a>`; }).join('')}</div>` : ''}
+      ${dates.length ? `<h2 class="sec-title">지난 마음일기</h2><div class="stack">${dates.map(d => { const x = S.walk[d]; const lv = WALK_LEVELS.find(l => l.v === x.level); return `<a class="entry-item" href="#/walk/${d}" style="text-decoration:none;color:inherit"><span class="ei-top"><span>${prettyDate(d)}</span><span>${lv ? '👣 ' + esc(lv.label) : ''}</span></span><span class="ei-apply">${esc((x.moments[0] && x.moments[0].x) || x.thanks || '(순간 기록 없음)')}</span><span class="tiny muted">순간 ${x.moments.length}개</span></a>`; }).join('')}</div>` : ''}
     </div>`;
   }
   function mountWalk(main) {
@@ -1860,7 +2028,7 @@
       ta.onblur = () => { if (findCrisis([ta.value])) showHelp(); };
     });
     const del = $('#w-del', main); if (del) del.onclick = async () => {
-      if (!(await confirmBox('동행 일기 삭제', `${prettyDate(d)} 예수동행 일기를 지울까?`, '삭제', true))) return;
+      if (!(await confirmBox('마음일기 삭제', `${prettyDate(d)} 예수동행 일기를 지울까?`, '삭제', true))) return;
       delete S.walk[d]; save(); render();
     };
   }
@@ -2029,6 +2197,10 @@
     const t = todayStr();
     return (C.events || []).filter(ev => (ev.end || ev.date) >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, n);
   }
+  function pastEvents() { // 최근에 끝난 일정부터
+    const t = todayStr();
+    return (C.events || []).filter(ev => (ev.end || ev.date) < t).sort((a, b) => (b.end || b.date).localeCompare(a.end || a.date));
+  }
   function eventItem(ev) {
     const [ic, lb] = catOf(ev.cat);
     return `<button class="entry-item" data-ev="${esc(ev.date + '|' + ev.title)}"><span class="ei-top"><span>${prettyDate(ev.date)}${ev.end ? ' ~ ' + prettyDate(ev.end) : ''}</span><span>${ic} ${lb}</span></span><span class="ei-apply">${esc(ev.title)}</span></button>`;
@@ -2073,13 +2245,20 @@
     const up = upcoming(3);
     return `<div class="mini-cal" aria-label="청소년부 활동 캘린더">
       <div class="mc-title">📆 청소년부 활동 캘린더</div>
+      ${up.length ? `<div class="mc-up">${up.map(ev => `<button class="mc-item" data-mcev="${esc(ev.date + '|' + ev.title)}"><span class="tiny muted">${esc(ev.date.slice(5).replace('-', '/'))}${ev.end ? '~' + esc(ev.end.slice(5).replace('-', '/')) : ''}</span> ${catOf(ev.cat)[0]} ${esc(ev.title)}</button>`).join('')}</div>` : ''}
       <div class="cal-head"><button class="btn small" data-mon3="-1" aria-label="이전 달">◀</button><b>${y}년 ${m}월</b><button class="btn small" data-mon3="1" aria-label="다음 달">▶</button></div>
       <div class="cal ev-cal mini">${cells}</div>
       ${C.weekly ? `<div class="tiny muted mc-weekly">🙏 ${esc(C.weekly)}</div>` : ''}
-      <div class="mc-up">${up.map(ev => `<button class="mc-item" data-mcev="${esc(ev.date + '|' + ev.title)}"><span class="tiny muted">${esc(ev.date.slice(5).replace('-', '/'))}${ev.end ? '~' + esc(ev.end.slice(5).replace('-', '/')) : ''}</span> ${catOf(ev.cat)[0]} ${esc(ev.title)}</button>`).join('')}</div>
       <a class="tiny" href="#/church">전체 일정·공지 보기 →</a>
     </div>`;
   }
+  // 앱을 켜 둔 채 날이 바뀌면, 돌아왔을 때 홈과 소식의 일정을 새 날짜로 다시 그림
+  let drawnDay = todayStr();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || drawnDay === todayStr()) return;
+    drawnDay = todayStr(); calMonth2 = calMonth3 = null;
+    if (/^#\/(home|church)\b|^#?\/?$/.test(location.hash) && !$('#modal-root').children.length) render();
+  });
   function mountMiniCal() {
     $$('[data-mon3]').forEach(b => b.onclick = () => {
       const [y, m] = calMonth3.split('-').map(Number); const d = new Date(y, m - 1 + Number(b.dataset.mon3), 1);
@@ -2096,20 +2275,22 @@
     const today = todayStr();
     if (!calMonth2) calMonth2 = today.slice(0, 7);
     const { y, m, cells } = calCells(calMonth2, today, 'data-evday');
-    const monthEvents = (C.events || []).filter(ev => ev.date.startsWith(calMonth2) || (ev.end || '').startsWith(calMonth2)).sort((a, b) => a.date.localeCompare(b.date));
+    const next = upcoming(), past = pastEvents();
     return `<div class="stack">
       <h2 class="sec-title">📢 Youth 소식 <small>사랑하는교회 청소년부</small></h2>
       ${(C.notices || []).length ? `<div class="card yellow small"><b>📢 청소년부 공지</b><ul style="margin:4px 0 0;padding-left:18px">${C.notices.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
       ${(C.events || []).some(ev => ev.apply) ? applyCard() : ''}
       <a class="card sky small" href="#/praise" style="text-decoration:none;color:inherit">🎵 이번 주 찬양플리 듣기 →</a>
       <h2 class="sec-title">📆 청소년부 캘린더 ${C.calendarIsSample ? '<small><span class="sample-badge">예시 일정</span></small>' : ''}</h2>
+      <h3 class="sermon-h">다가올 일정</h3>
+      ${next.length ? next.map(eventItem).join('') : '<div class="card paper small center">아직 등록된 다음 일정이 없어.</div>'}
       <div class="card">
         <div class="cal-head"><button class="btn small" data-mon2="-1" aria-label="이전 달">◀</button><b>${y}년 ${m}월</b><button class="btn small" data-mon2="1" aria-label="다음 달">▶</button></div>
         <div class="cal ev-cal">${cells}</div>
         <div class="tiny muted" style="margin-top:6px">🙏 예배 · ⛺ 수련회 · 🎉 행사 · 🤝 섬김 · 📢 공지 · 날짜를 누르면 자세히 볼 수 있어</div>
       </div>
       ${C.weekly ? `<div class="card sky small">🙏 ${esc(C.weekly)}</div>` : ''}
-      ${monthEvents.length ? monthEvents.map(eventItem).join('') : '<div class="card paper small center">이 달에는 등록된 일정이 없어.</div>'}
+      ${past.length ? `<h3 class="sermon-h">지난 일정</h3>${past.map(eventItem).join('')}` : ''}
     </div>`;
   }
   function viewPraise() {
@@ -2138,9 +2319,11 @@
     const cur = sermonFor(todayStr());
     const list = (SM.sermons || []).filter(x => x.date <= todayStr() || x === cur).sort((a, b) => b.date.localeCompare(a.date));
     return `<div class="stack">
-      <h2 class="sec-title">🕯️ Message <small>${esc(SM.series || '주일 설교')}</small></h2>
+      <h2 class="sec-title">🕯️ Message <small>${esc((cur && cur.series) || SM.series || '주일 설교')}</small></h2>
       ${sermonCard(cur, true)}
-      ${cur ? `<a class="btn small" href="#/sermon?d=${cur.date}" style="align-self:flex-start">📜 설교 전문 보기</a>` : ''}
+      ${cur ? `<a class="btn small" href="#/sermon?d=${cur.date}" style="align-self:flex-start">${sermonLabel(cur)}</a>` : ''}
+      ${comicsSoFar().length ? `<h2 class="sec-title">💬 설교 만화</h2>${comicCard(comicsSoFar()[0])}` : ''}
+      ${comicsSoFar().length > 1 ? `<div class="card"><ul class="msg-list">${comicsSoFar().slice(1).map(x => `<li><a href="#/comic?d=${x.date}"><b>${esc(x.title)}</b><br><span class="tiny muted">${prettyDate(x.date)}</span></a></li>`).join('')}</ul></div>` : ''}
       ${list.length > 1 ? `<h2 class="sec-title">지난 Message</h2>
       <div class="card"><ul class="msg-list">${list.filter(x => x !== cur).map(x => `<li><a href="#/sermon?d=${x.date}"><b>${esc(x.title)}</b><br><span class="tiny muted">${prettyDate(x.date)} · ${esc(x.week)} · ${esc(x.passage || '')}</span></a></li>`).join('')}</ul></div>` : ''}
     </div>`;
@@ -2190,7 +2373,7 @@
       <button class="btn danger" id="s-wipe">🗑️ 모든 기록 지우기</button>
 
       <h2 class="sec-title">선생님용</h2>
-      <div class="row"><button class="btn" id="s-teacher-qr">🔳 입장 QR 만들기</button><a class="btn" href="#/admin">🔑 관리자: 나눔 글·비밀글 보기</a></div>
+      <div class="row"><button class="btn" id="s-teacher-qr">🔳 입장 QR 만들기</button><a class="btn" href="#/admin">🔑 관리자: 출석·나눔 글 보기</a></div>
 
       <h2 class="sec-title">홈 화면에 추가</h2>
       <p class="small" style="margin:0">아이폰: Safari 공유 버튼 → '홈 화면에 추가'<br>안드로이드: Chrome 메뉴(⋮) → '홈 화면에 추가' 또는 '앱 설치'<br><span class="tiny muted">앱처럼 열리고, 인터넷이 없어도 쓸 수 있어.</span></p>
@@ -2342,13 +2525,14 @@
   function viewPrivacy() {
     return `<div class="stack small">
       <h2 class="sec-title">개인정보 안내</h2>
-      <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판 서버에 저장돼.</div>
+      <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글, 네가 참여를 누른 <b>🏆 랭킹</b>, <b>🙋 출석 체크</b>만 청소년부 서버에 저장돼.</div>
+      <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 만 14세 미만은 보호자가 동의한 다음에 눌러 줘. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
       <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·오늘 말씀 장절과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 실명·학교·연락처는 쓰지 마.</div>
       <div><b>🎙️ 말씀읽기 녹음</b><br>읽은 기록과 목소리 녹음은 이 기기 브라우저 안에만 저장돼. 선생님도 볼 수 없어. ‘카톡으로 보내기’를 누르고 네가 직접 대화방을 골라야만 그 방으로 가고, 보낸 녹음은 그 방 사람들이 모두 들을 수 있어. 녹음은 말씀읽기의 ‘내 녹음’에서 하나씩 지울 수 있어.</div>
       <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
-      <div><b>어디에 저장해?</b><br>나눔에 올린 글을 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
-      <div><b>받지 않는 정보</b><br>실명, 생년월일, 전화번호, 이메일, 학교, 위치. 그래서 만 14세 미만도 보호자 동의 없이 쓸 수 있도록 개인정보를 아예 모으지 않게 만들었어.</div>
+      <div><b>어디에 저장해?</b><br>나눔에 올린 글, 랭킹, 출석 체크를 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
+      <div><b>받지 않는 정보</b><br>생년월일, 전화번호, 이메일, 학교, 위치. 이름은 출석 체크를 누를 때만 받아. 출석 체크를 하지 않으면 이름 없이 닉네임만으로 쓸 수 있어.</div>
       <div><b>방명록 응원은?</b><br>응원 내용(친구 닉네임, 스티커, 정해진 문구)은 링크 주소의 # 뒷부분에만 담겨. 이 부분은 웹 서버로 전송되지 않아. 링크를 보내는 카카오톡·문자 같은 메신저에는 링크가 남을 수 있으니 닉네임만 써 줘.</div>
       <div><b>얼마나 보관해?</b><br>네가 지울 때까지. 일기 하나씩, 응원 하나씩 지울 수 있고, 설정 → '모든 기록 지우기'로 한 번에 지울 수 있어. 브라우저 데이터를 지워도 사라져.</div>
       <div><b>백업 파일</b><br>설정에서 저장하는 백업 파일에는 일기가 그대로 들어 있어. 안전한 곳에 두고 다른 사람에게 보내지 마.</div>
@@ -2373,7 +2557,7 @@
   applySettings();
   render();
   if (S.timer) renderFocus(); // 카이로스 중에 앱을 다시 열면 집중 화면으로
-  loadDaily(); // 오늘의 큐티 메시지
+  loadDaily(); // Jesus Calling
   loadSermonOverrides(); // 관리자가 고친 설교가 있으면 받아 와서 반영
   if (!storageOk) toast('저장 공간을 쓸 수 없어요. 시크릿 모드라면 일반 모드로 열어 주세요.');
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
