@@ -18,7 +18,7 @@ window.MH_CHURCH = {
   /* 새해 테마: from~to(월-일, 해를 넘겨도 됨) 동안 절기 색 대신 새해 화면을 보여 줘요. 끝나면 저절로 절기 색으로 돌아가요.
    * look: 'sunrise' = 새해 해돋이(보라·살구·금색), 'snow' = 겨울 눈밭(하늘·남색·빨강), 'off' = 새해 테마 끄기
    * 미리보기: 주소 뒤에 ?look=sunrise 또는 ?look=snow */
-  newYear: { look: 'sunrise', from: '12-26', to: '01-31' },
+  newYear: { look: 'snow', from: '12-26', to: '01-31' },
 
   /* 입장 코드: 학생은 이 코드(또는 QR)로 처음 들어옵니다.
    * 보안을 위해 코드 자체가 아니라 SHA-256('mukhompy:' + 코드) 값만 적어 둡니다.
