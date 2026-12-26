@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.4';
+  const VERSION = '1.7.5';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -514,7 +514,7 @@
       ${full && s.preached && s.preached.joy ? `<div class="small">💡 ${esc(s.preached.joy.replace(/^한 줄 요약:\s*/, ''))}</div>` : ''}
       ${full && s.preached && s.preached.study ? `<details class="word-study small"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${s.preached.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
       ${s.card ? `<div class="small">✅ <b>이번 주 실천</b> ${esc(s.card)}</div>` : ''}
-      ${full ? '' : `<a class="btn small" href="#/message" style="align-self:flex-start">🕯️ Message에서 설교 핵심 보기 →</a>`}
+      ${full ? '' : `<a class="btn small" href="#/message" style="align-self:flex-start">${s.brief ? '🕯️ Message에서 본문과 나눔 보기 →' : '🕯️ Message에서 설교 핵심 보기 →'}</a>`}
     </div>`;
   }
   /* ---------------- 설교 만화 (js/comics.js) ---------------- */
@@ -539,7 +539,7 @@
       <p class="tiny muted" style="margin:0">그림을 누르면 크게 볼 수 있어.</p>
       <div class="comic">${c.panels.map((p, i) => `<button type="button" data-panel="${i}"${p.join ? ' class="join"' : ''}><img src="comics/${c.date}/${esc(p.file)}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}" ${i > 1 ? 'loading="lazy"' : ''}></button>`).join('')}</div>
       ${(c.pages || []).length ? `<div class="row small"><span>원본으로 보기</span>${c.pages.map((p, i) => `<button type="button" class="btn small" data-page="${i}">${i + 1}쪽</button>`).join('')}</div>` : ''}
-      ${s ? `<a class="btn small" href="#/sermon?d=${s.date}" style="align-self:flex-start">📜 설교 전문 보기</a>` : ''}
+      ${s ? `<a class="btn small" href="#/sermon?d=${s.date}" style="align-self:flex-start">${sermonLabel(s)}</a>` : ''}
       <a class="btn small primary" href="#/share" style="align-self:flex-start">📝 은혜나눔에 내 생각 올리기</a>
     </div>`;
   }
@@ -549,6 +549,7 @@
     $$('[data-panel]', main).forEach(b => b.onclick = () => { const p = c.panels[Number(b.dataset.panel)]; zoom(p, p.alt); });
     $$('[data-page]', main).forEach(b => b.onclick = () => { const i = Number(b.dataset.page); zoom(c.pages[i], `${c.title} 원본 ${i + 1}쪽`); });
   }
+  const sermonLabel = s => s.brief ? '📖 본문과 나눔 보기' : '📜 설교 전문 보기';
   function viewSermon(r) {
     const s = (SM.sermons || []).find(x => x.date === r.params.get('d')) || sermonFor(todayStr());
     if (!s) return '<p>설교가 아직 없어요.</p>';
@@ -556,8 +557,8 @@
     const sl = s.slides; const pr = s.preached;
     return `<div class="stack">
       <a class="small" href="#/message">← Message 목록</a>
-      <div class="tiny muted">${esc(SM.series || '')}</div>
-      <h2 class="sec-title">🕯️ ${esc(s.week)} · ${esc(s.candle)} <small>${prettyDate(s.date)}</small></h2>
+      <div class="tiny muted">${esc(s.series || SM.series || '')}</div>
+      <h2 class="sec-title">🕯️ ${esc([s.week, s.candle].filter(Boolean).join(' · '))} <small>${prettyDate(s.date)}</small></h2>
       <div class="card yellow stack">
         <div class="sermon-title">${esc(s.title)}</div>
         <div class="small">📖 본문 ${esc(s.passage || '')}${s.linked ? `<br>🔗 연결 본문 ${esc(s.linked)}` : ''}</div>
@@ -566,7 +567,8 @@
       </div>
       ${pr && pr.title ? `<div class="card sky stack small"><b>⛪ ${esc(pr.title)}</b><span>함께 읽은 본문: ${pr.passages.map(esc).join(', ')}</span><span>${esc(pr.recap)}</span><ol style="margin:0;padding-left:18px;display:grid;gap:4px">${pr.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>💡 ${esc(pr.joy)}</span>${pr.study ? `<details class="word-study"><summary><b>📚 joy와 enjoy, 한 걸음 더</b></summary><ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">${pr.study.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}<span>${pr.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
       ${sl ? `<div class="card sky stack small"><b>🖼️ ${esc(sl.title)}</b><span>함께 읽은 본문: ${sl.passages.map(esc).join(', ')}</span><ol style="margin:0;padding-left:18px">${sl.points.map(p => `<li>${esc(p)}</li>`).join('')}</ol><span>${sl.close.map(c => `<b>${esc(c)}</b>`).join('<br>')}</span></div>` : ''}
-      <h3 class="sermon-h">📝 설교 원고</h3>
+      ${comicsSoFar().some(c => c.date === s.date) ? `<a class="btn primary block" href="#/comic?d=${s.date}">💬 이 설교를 만화로 보기</a>` : ''}
+      <h3 class="sermon-h">${s.brief ? '📖 본문 말씀' : '📝 설교 원고'}</h3>
       <div class="sermon-body">${body}</div>
       ${(s.words || []).length ? `<details class="card paper small"><summary><b>원어 포인트</b></summary><ul style="margin:6px 0 0;padding-left:18px">${s.words.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
       ${(s.questions || []).length ? `<div class="card mint stack"><b>💬 나눔 질문</b><ol style="margin:0;padding-left:18px">${s.questions.map(q => `<li class="small">${esc(q)}</li>`).join('')}</ol>
@@ -2043,9 +2045,9 @@
     const cur = sermonFor(todayStr());
     const list = (SM.sermons || []).filter(x => x.date <= todayStr() || x === cur).sort((a, b) => b.date.localeCompare(a.date));
     return `<div class="stack">
-      <h2 class="sec-title">🕯️ Message <small>${esc(SM.series || '주일 설교')}</small></h2>
+      <h2 class="sec-title">🕯️ Message <small>${esc((cur && cur.series) || SM.series || '주일 설교')}</small></h2>
       ${sermonCard(cur, true)}
-      ${cur ? `<a class="btn small" href="#/sermon?d=${cur.date}" style="align-self:flex-start">📜 설교 전문 보기</a>` : ''}
+      ${cur ? `<a class="btn small" href="#/sermon?d=${cur.date}" style="align-self:flex-start">${sermonLabel(cur)}</a>` : ''}
       ${comicsSoFar().length ? `<h2 class="sec-title">💬 설교 만화</h2>${comicCard(comicsSoFar()[0])}` : ''}
       ${comicsSoFar().length > 1 ? `<div class="card"><ul class="msg-list">${comicsSoFar().slice(1).map(x => `<li><a href="#/comic?d=${x.date}"><b>${esc(x.title)}</b><br><span class="tiny muted">${prettyDate(x.date)}</span></a></li>`).join('')}</ul></div>` : ''}
       ${list.length > 1 ? `<h2 class="sec-title">지난 Message</h2>
