@@ -503,8 +503,33 @@ textarea.lined {
 .season-table tr.now td { background: var(--yellow); }
 .season-table .sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #888; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .table-wrap { overflow-x: auto; }
+/* ---------- 새해 테마 (js/church.js newYear) ----------
+ * sunrise = 새해 해돋이, snow = 겨울 눈밭. 화면 맨 위에 픽셀 풍경(img/theme)이 놓이고 그 아래로 눈밭 색이 이어져요. */
+:root[data-lit="sunrise"] { --sky-top: #4b3f8f; --bg: #fdeee6; --bg2: #fbe0d6; --dot: rgba(201,120,140,.16); --frame: #f3a88c; --frame-dark: #5a3f86; --tab: #4b3f8f; --tab-ink: #ffffff; --title: #5a3f86; --count: #c93a55; --shadow: #3a2a6b; --paper: #ffffff; --paper2: #fff8f3; --ink: #33264d; --muted: #75688c; --line: #efd6cb; --accent: #d9581f; --accent-ink: #ffffff; --link: #6a3f9c; --acorn: #a5502a; --yellow: #fff0c4; --mint: #e2f2e4; --pink: #ffe1e0; --sky: #efe8fb; --scene: url('../img/theme/sunrise.svg'); }
+:root[data-lit="sunrise"][data-theme="dark"] { --sky-top: #14102b; --bg: #1b1530; --bg2: #231b40; --dot: rgba(255,255,255,.04); --frame: #54407f; --frame-dark: #2a1f4a; --tab: #5a4796; --tab-ink: #ffffff; --title: #ffc2a3; --count: #ff8a94; --shadow: #0b0818; --paper: #1f1937; --paper2: #282146; --ink: #f1ecfb; --muted: #b3a9cf; --line: #433766; --accent: #ffb25e; --accent-ink: #241a40; --link: #ffc98a; --acorn: #ffc98a; --yellow: #43351f; --mint: #1f3d38; --pink: #4a2a45; --sky: #2f2757; --scene: url('../img/theme/sunrise-dark.svg'); }
+@media (prefers-color-scheme: dark) {
+  :root[data-lit="sunrise"]:not([data-theme="light"]) { --sky-top: #14102b; --bg: #1b1530; --bg2: #231b40; --dot: rgba(255,255,255,.04); --frame: #54407f; --frame-dark: #2a1f4a; --tab: #5a4796; --tab-ink: #ffffff; --title: #ffc2a3; --count: #ff8a94; --shadow: #0b0818; --paper: #1f1937; --paper2: #282146; --ink: #f1ecfb; --muted: #b3a9cf; --line: #433766; --accent: #ffb25e; --accent-ink: #241a40; --link: #ffc98a; --acorn: #ffc98a; --yellow: #43351f; --mint: #1f3d38; --pink: #4a2a45; --sky: #2f2757; --scene: url('../img/theme/sunrise-dark.svg'); }
+}
+:root[data-lit="snow"] { --sky-top: #7fb4e2; --bg: #eaf4fc; --bg2: #d3e6f6; --dot: rgba(80,130,180,.18); --frame: #3f6fa8; --frame-dark: #22406b; --tab: #2f5f9a; --tab-ink: #ffffff; --title: #2f5f9a; --count: #c93a2a; --shadow: #22406b; --paper: #ffffff; --paper2: #f4f9fe; --ink: #24364d; --muted: #5c7088; --line: #c8dcef; --accent: #cf4027; --accent-ink: #ffffff; --link: #2a5c98; --acorn: #a5502a; --yellow: #fff3cf; --mint: #dcf1ea; --pink: #ffe4df; --sky: #e2f0fc; --scene: url('../img/theme/snow.svg'); }
+:root[data-lit="snow"][data-theme="dark"] { --sky-top: #0e1930; --bg: #142136; --bg2: #1a2b47; --dot: rgba(255,255,255,.05); --frame: #2f5282; --frame-dark: #182a47; --tab: #35639c; --tab-ink: #ffffff; --title: #9ccbf5; --count: #ff8a7c; --shadow: #060c18; --paper: #18243a; --paper2: #1f2e49; --ink: #e8f1fb; --muted: #a3b4c9; --line: #34496b; --accent: #ff9a80; --accent-ink: #2a0f08; --link: #9ccbf5; --acorn: #ffc27a; --yellow: #40381f; --mint: #1d3f3d; --pink: #4a2a30; --sky: #1f3a5c; --scene: url('../img/theme/snow-dark.svg'); }
+@media (prefers-color-scheme: dark) {
+  :root[data-lit="snow"]:not([data-theme="light"]) { --sky-top: #0e1930; --bg: #142136; --bg2: #1a2b47; --dot: rgba(255,255,255,.05); --frame: #2f5282; --frame-dark: #182a47; --tab: #35639c; --tab-ink: #ffffff; --title: #9ccbf5; --count: #ff8a7c; --shadow: #060c18; --paper: #18243a; --paper2: #1f2e49; --ink: #e8f1fb; --muted: #a3b4c9; --line: #34496b; --accent: #ff9a80; --accent-ink: #2a0f08; --link: #9ccbf5; --acorn: #ffc27a; --yellow: #40381f; --mint: #1d3f3d; --pink: #4a2a30; --sky: #1f3a5c; --scene: url('../img/theme/snow-dark.svg'); }
+}
+:root[data-season="newyear"] .desk { padding-top: 82px; }
+:root[data-season="newyear"] .desk::before {
+  content: ''; position: absolute; z-index: -1; top: 0; left: 0; right: 0; height: 132px; pointer-events: none;
+  background: var(--scene) center top / 1440px 132px repeat-x; image-rendering: pixelated;
+}
+:root[data-season="newyear"] .hompy::before { border-color: rgba(255,255,255,.7); }
+:root[data-season="newyear"] .tab[aria-current="page"] { color: var(--title); border-top-color: var(--accent); }
+:root[data-lit="sunrise"] .topbar { color: #33264d; }
+:root[data-lit="sunrise"] .hompy-title { text-shadow: none; }
+:root[data-lit="sunrise"][data-theme="dark"] .topbar { color: #fff; }
+@media (prefers-color-scheme: dark) { :root[data-lit="sunrise"]:not([data-theme="light"]) .topbar { color: #fff; } }
+@media (min-width: 760px) { :root[data-season="newyear"] .desk { padding-top: 96px; } }
+@media print { :root[data-season="newyear"] .desk::before { display: none; } }
 /* 대림절·성탄: 눈 내리는 배경 (움직임 줄이기 설정이면 멈춤) */
-:root[data-season="advent"] body::before, :root[data-season="christmas"] body::before {
+:root[data-season="advent"] body::before, :root[data-season="christmas"] body::before, :root[data-lit="snow"] body::before {
   content: ''; position: fixed; inset: -200px 0 0 0; pointer-events: none; z-index: 0; opacity: .7;
   background-image:
     radial-gradient(2.5px 2.5px at 20px 30px, #fff 50%, transparent 51%),
