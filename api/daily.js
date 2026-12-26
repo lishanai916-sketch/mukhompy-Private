@@ -1,7 +1,7 @@
 /* 묵상홈피 · 오늘의 큐티 메시지 API (Vercel 서버리스 함수)
  *
  * 관리자가 날짜별로 올린 큐티 메시지를 Upstash Redis에 저장합니다. 미리 올린 글은 그 날짜(한국 시간)가 되어야 보입니다.
- * 책 글은 전문이 아니라 짧은 인용(160자까지)만 받습니다. 출판사 허락을 받으면 LIM.quote 를 늘리면 됩니다.
+ * 책 글은 하루치 전문까지 받습니다. 『지저스 콜링』은 담당자가 허락을 받았다고 확인했어요(2026-12-27). 다른 책은 허락을 먼저 확인해 주세요.
  *
  * GET    /api/daily                     오늘까지의 최근 메시지 { days: { 'YYYY-MM-DD': {...} } } (누구나)
  * GET    /api/daily?all=1 + x-admin-key  예약한 글까지 전부 (관리자)
@@ -14,7 +14,7 @@ const crypto = require('crypto');
 
 const KEY = 'mh:daily';
 const DEMO_ADMIN_HASH = crypto.createHash('sha256').update('mukhompy-admin:TEACHER2026').digest('hex');
-const LIM = { ref: 40, verse: 400, quote: 160, question: 200, book: 40, author: 30 };
+const LIM = { ref: 40, verse: 400, quote: 2000, question: 200, book: 40, author: 30, publisher: 30 };
 
 function redisConf() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -59,7 +59,7 @@ function send(res, status, obj) {
 function clean(d) {
   if (!d || !isDate(d.date)) return null;
   const out = { date: d.date, updatedAt: Date.now() };
-  ['ref', 'verse', 'quote', 'question', 'book', 'author'].forEach(k => { out[k] = clip(d[k], LIM[k]); });
+  ['ref', 'verse', 'quote', 'question', 'book', 'author', 'publisher'].forEach(k => { out[k] = clip(d[k], LIM[k]); });
   out.ver = d.ver === 'krv' ? 'krv' : '';
   return out.verse || out.quote ? out : null;
 }

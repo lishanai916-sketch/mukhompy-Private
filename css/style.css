@@ -247,12 +247,9 @@ textarea.input { min-height: 88px; resize: vertical; }
 .dc-ref { font-weight: 700; font-size: .85rem; }
 .dc-ref .muted { font-weight: 400; }
 .dc-quote { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--paper2); line-height: 1.7; font-size: .95rem; }
+.dc-quote p { margin: 0 0 10px; }
 .dc-quote cite { display: block; margin-top: 4px; font-style: normal; font-size: .76rem; color: var(--muted); }
 .dc-q { font-size: .88rem; line-height: 1.6; }
-.dq-pick { display: grid; gap: 6px; }
-.dq-pick:empty { display: none; }
-.dq-pick button { text-align: left; font: inherit; font-size: .88rem; line-height: 1.55; color: var(--ink); padding: 10px 12px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper); cursor: pointer; }
-.dq-pick button[aria-pressed="true"] { border-color: var(--accent); background: var(--yellow); }
 
 /* ---------- 미니룸 ---------- */
 .miniroom { border: 2px solid var(--frame-dark); border-radius: 12px; overflow: hidden; background: var(--sky); }

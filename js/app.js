@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.6';
+  const VERSION = '1.7.7';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -546,7 +546,7 @@
   }
 
   /* ---------------- 오늘의 큐티 메시지 (서버 api/daily, 없으면 js/church.js 의 daily) ---------------- */
-  const QUOTE_MAX = 160;
+  const QUOTE_MAX = 2000;
   let dailyOv = {}; try { dailyOv = JSON.parse(localStorage.getItem('mh-daily') || '{}') || {}; } catch (e) { dailyOv = {}; }
   function dailyFor(ds) { return dailyOv[ds] || (window.MH_CHURCH.daily || []).find(x => x.date === ds) || null; }
   async function loadDaily() {
@@ -562,7 +562,7 @@
       <div class="dc-head"><b>🌿 오늘의 큐티 메시지</b><span>${prettyDate(m.date)}</span></div>
       ${m.verse ? `<p class="dc-verse">${esc(m.verse)}</p>` : ''}
       ${m.ref ? `<div class="dc-ref">${esc(m.ref)}${m.ver === 'krv' ? ' <span class="muted">개역한글</span>' : ''}</div>` : ''}
-      ${m.quote ? `<blockquote class="dc-quote">“${esc(m.quote)}”<cite>${[m.author, m.book ? `『${m.book}』` : ''].filter(Boolean).map(esc).join(', ')}${m.book || m.author ? '에서' : ''}</cite></blockquote>` : ''}
+      ${m.quote ? `<blockquote class="dc-quote">${String(m.quote).split(/\n\s*\n/).map(t => `<p>${esc(t.trim())}</p>`).join('')}<cite>${[m.author, m.book ? `『${m.book}』${m.publisher ? ` (${m.publisher})` : ''}` : ''].filter(Boolean).map(esc).join(', ')}</cite></blockquote>` : ''}
       ${m.question ? `<div class="dc-q"><b>💭 생각해 보기</b> ${esc(m.question)}</div>` : ''}
     </article>`;
   }
@@ -582,11 +582,11 @@
       return (await r.json()).filter(([c, v]) => c === ref.ch && v >= ref.v1 && v <= ref.v2).map(x => x[2]).join(' ');
     } catch (e) { return ''; }
   }
-  // 붙여 넣은 글을 문장으로 나눈다 (성경 구절 부분은 뺀다)
-  function pasteSentences(txt) {
-    const r = findRef(txt); let t = String(txt || '');
-    if (r) { const rest = t.slice(r.end).replace(/^[\s)\].,]+/, ''); if (rest.length > 10) t = rest; else t = t.slice(0, r.at); }
-    return t.split(/(?<=[.!?。]["”’']?)\s+|\n+/).map(x => x.trim()).filter(x => len(x) > 3);
+  // 붙여 넣은 글에서 성경 구절 부분을 빼고 책 글만 남긴다
+  function pasteBody(txt) {
+    const r = findRef(txt); let t = String(txt || '').replace(/\r/g, '');
+    if (r) { const rest = t.slice(r.end).replace(/^[\s)\].,]+/, ''); t = rest.length > 10 ? rest : t.slice(0, r.at).replace(/[\s([]+$/, ''); }
+    return t.trim();
   }
   // 관리자: 날짜별 큐티 메시지 올리기
   async function drawDailyEditor(box, key) {
@@ -596,20 +596,20 @@
     const nextEmpty = () => { let d = todayStr(); while (get(d)) d = addDays(d, 1); return d; };
     const fill = date => {
       const cur = get(date); const last = Object.values(days).sort((a, b) => b.updatedAt - a.updatedAt)[0] || (window.MH_CHURCH.daily || [])[0] || {};
-      const m = cur || { book: last.book, author: last.author }; let ver = m.ver || '';
+      const m = cur || { book: last.book, author: last.author, publisher: last.publisher }; let ver = m.ver || '';
       const coming = Object.keys(days).filter(d => d >= todayStr()).sort();
       box.innerHTML = `<h2 class="sec-title">🌿 큐티 메시지 올리기 <small>그 날짜가 되면 홈 맨 위에 보여요</small></h2>
         <div class="card stack">
           ${res.ok ? '' : `<p class="small" style="margin:0">${esc(res.data.message || '불러오지 못했어요')}</p>`}
           <label class="field">보여 줄 날짜<input class="input" type="date" id="dq-date" value="${date}"></label>
-          <label class="field">책에서 옮긴 글 붙여넣기 <span class="tiny muted">말씀 장절과 문장을 골라내는 데만 쓰고 저장하지 않아요</span><textarea class="input" id="dq-paste" rows="4" placeholder="오늘 옮겨 적은 글을 통째로 붙여 넣으세요"></textarea></label>
-          <div id="dq-pick" class="dq-pick"></div>
+          <label class="field">책에서 옮긴 글 붙여넣기 <span class="tiny muted">붙여 넣으면 아래 칸이 저절로 채워져요</span><textarea class="input" id="dq-paste" rows="4" placeholder="오늘 옮겨 적은 글을 통째로 붙여 넣으세요"></textarea></label>
           <label class="field">말씀 장절<input class="input" type="text" id="dq-ref" maxlength="40" value="${esc(m.ref || '')}" placeholder="예: 사 64:4"></label>
           <label class="field">말씀 본문 <span class="tiny muted">장절을 적으면 개역한글로 채워져요</span><textarea class="input" id="dq-verse" rows="3" maxlength="400">${esc(m.verse || '')}</textarea></label>
-          <label class="field">책에서 고른 한두 문장 <span class="tiny muted" id="dq-count"></span><textarea class="input" id="dq-quote" rows="3" maxlength="${QUOTE_MAX}">${esc(m.quote || '')}</textarea></label>
+          <label class="field">큐티 메시지 <span class="tiny muted" id="dq-count"></span><textarea class="input" id="dq-quote" rows="8" maxlength="${QUOTE_MAX}">${esc(m.quote || '')}</textarea></label>
           <label class="field">생각해 보기 질문 (선택) <span class="tiny muted">책 글 말고 직접 쓴 질문</span><input class="input" type="text" id="dq-question" maxlength="200" value="${esc(m.question || '')}"></label>
           <label class="field">책 제목<input class="input" type="text" id="dq-book" maxlength="40" value="${esc(m.book || '')}"></label>
           <label class="field">지은이<input class="input" type="text" id="dq-author" maxlength="30" value="${esc(m.author || '')}"></label>
+          <label class="field">출판사<input class="input" type="text" id="dq-publisher" maxlength="30" value="${esc(m.publisher || '')}"></label>
           <div class="row"><button class="btn primary" id="dq-save">💾 ${cur ? '고쳐서 저장' : '저장'}</button>${days[date] ? '<button class="btn danger small" id="dq-del">이 날 메시지 지우기</button>' : ''}</div>
           ${coming.length ? `<div class="small"><b>올려 둔 메시지</b><div class="chips" style="margin-top:6px">${coming.map(d => `<button type="button" class="chip" data-day="${d}" aria-pressed="${d === date}">${prettyDate(d)}</button>`).join('')}</div></div>` : ''}
         </div>`;
@@ -627,24 +627,13 @@
       el('#dq-paste').oninput = () => {
         const txt = el('#dq-paste').value; const r = findRef(txt);
         if (r && r.label !== el('#dq-ref').value) { el('#dq-ref').value = r.label; lookup(); }
-        const list = pasteSentences(txt); const on = [];
-        el('#dq-pick').innerHTML = list.length ? `<span class="small"><b>홈에 보여 줄 문장을 누르세요</b> (두 문장까지)</span>${list.map((t, i) => `<button type="button" data-s="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}` : '';
-        $$('[data-s]', box).forEach(b => b.onclick = () => {
-          const i = Number(b.dataset.s); const at = on.indexOf(i);
-          if (at >= 0) on.splice(at, 1);
-          else if (on.length >= 2) { toast('두 문장까지만 고를 수 있어요'); return; }
-          else if (len(on.concat(i).sort((x, y) => x - y).map(k => list[k]).join(' ')) > QUOTE_MAX) { toast(`${QUOTE_MAX}자를 넘어요. 더 짧은 문장을 골라 주세요`); return; }
-          else on.push(i);
-          on.sort((x, y) => x - y);
-          $$('[data-s]', box).forEach(x => x.setAttribute('aria-pressed', String(on.includes(Number(x.dataset.s)))));
-          el('#dq-quote').value = on.map((k, n) => (n && k !== on[n - 1] + 1 ? '… ' : '') + list[k]).join(' ').slice(0, QUOTE_MAX); count();
-        });
+        el('#dq-quote').value = pasteBody(txt).slice(0, QUOTE_MAX); count();
       };
       $$('[data-day]', box).forEach(b => b.onclick = () => fill(b.dataset.day));
       el('#dq-save').onclick = async () => {
         const v = id => el(id).value.trim();
-        const day = { date, ref: v('#dq-ref'), verse: v('#dq-verse'), ver, quote: v('#dq-quote'), question: v('#dq-question'), book: v('#dq-book'), author: v('#dq-author') };
-        if (!day.verse && !day.quote) { toast('말씀이나 책 문장을 넣어 주세요'); return; }
+        const day = { date, ref: v('#dq-ref'), verse: v('#dq-verse'), ver, quote: v('#dq-quote'), question: v('#dq-question'), book: v('#dq-book'), author: v('#dq-author'), publisher: v('#dq-publisher') };
+        if (!day.verse && !day.quote) { toast('말씀이나 큐티 메시지를 넣어 주세요'); return; }
         if (day.quote && !day.book) { toast('책 제목을 넣어 주세요'); return; }
         const r = await api('POST', '/api/daily', { day }, key);
         if (!r.ok) { toast(r.data.message || '저장하지 못했어요'); return; }
