@@ -363,10 +363,10 @@
     { id: 'home', label: '홈', ico: '🏠' },
     { id: 'church', label: 'Youth 소식', ico: '📢' },
     { id: 'message', label: 'Message', ico: '🕯️' },
+    { id: 'read', label: '성경통독', ico: '📚' },
     { id: 'qt', label: '카이로스QT', ico: '⏳' },
     { id: 'diary', label: '동행일기', ico: '📅' },
     { id: 'share', label: '은혜나눔', ico: '📝' },
-    { id: 'read', label: '성경통독', ico: '📚' },
     { id: 'praise', label: '찬양플리', ico: '🎵' },
     { id: 'guest', label: '방명록', ico: '💌' },
     { id: 'settings', label: '설정', ico: '⚙️' }
