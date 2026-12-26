@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.9.0';
+  const VERSION = '1.9.1';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -937,7 +937,7 @@
       const fix = () => { const k = BOOK[bookSel.value].k; ['#rd-from', '#rd-to'].forEach(id => { const el = $(id, main); el.max = k; if (Number(el.value) > k) el.value = k; }); };
       bookSel.onchange = () => { $('#rd-from', main).value = 1; $('#rd-to', main).value = 1; fix(); }; fix();
     }
-    const whoBox = $('#sh-who', main); whoOff = false; mountWho(whoBox);
+    const whoBox = $('#sh-who', main); mountWho(whoBox); // '이름 없이'는 화면을 다시 그려도 그대로 두고, 올린 뒤에만 풀린다
     let vis = 'public';
     $$('[data-vis]', main).forEach(b => b.onclick = () => {
       vis = b.dataset.vis;
