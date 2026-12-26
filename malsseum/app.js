@@ -273,7 +273,7 @@ function drawMsg() {
 }
 function drawSae() {
   const { b, c } = pos;
-  $('rText').innerHTML = `<h1>${ref(b, c)}</h1>${verSeg()}<div class="empty"><h2>새번역 성경을 펴고 읽어 주세요</h2><p>갖고 있는 새번역 성경책을 보며 읽으면 시간과 녹음이 함께 남아요.</p><a class="btn go sae" href="${yvUrl(b, c)}" target="_blank" rel="noopener">유버전에서 새번역 ${ref(b, c)} 보기</a><p class="dim sm">녹음하기를 먼저 누르고 다녀오세요. 읽는 동안 시간은 계속 재요. 녹음은 휴대폰에 따라 멈출 수 있어요.</p><a class="dim sm sae" href="${saeUrl(b, c)}" target="_blank" rel="noopener">대한성서공회에서 보기</a></div><div id="rEnd"></div>`;
+  $('rText').innerHTML = `<h1>${ref(b, c)}</h1>${verSeg()}<div class="empty"><h2>새번역 성경을 펴고 읽어 주세요</h2><p>갖고 있는 새번역 성경책을 보며 읽으면 시간과 녹음이 함께 남아요.</p><a class="btn go sae" href="${yvUrl(b, c)}" target="_blank" rel="noopener">유버전에서 새번역 ${ref(b, c)} 보기</a><p class="dim sm">유버전 앱이 있으면 앱으로, 없으면 웹으로 열려요. 녹음하기를 먼저 누르고 다녀오세요. 읽는 동안 시간은 계속 재요. 녹음은 휴대폰에 따라 멈출 수 있어요.</p><a class="dim sm sae" href="${saeUrl(b, c)}" target="_blank" rel="noopener">대한성서공회에서 보기</a></div><div id="rEnd"></div>`;
   drawEnd();
 }
 function drawEnd() {
