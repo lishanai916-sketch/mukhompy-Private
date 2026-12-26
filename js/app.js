@@ -168,9 +168,13 @@
     if (S.settings.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', S.settings.theme);
     if (S.settings.fs === 'm') r.removeAttribute('data-fs'); else r.setAttribute('data-fs', S.settings.fs);
     if (SEASON) { r.setAttribute('data-season', SEASON.id); r.setAttribute('data-lit', SEASON.id === 'advent' && (window.MH_CHURCH || {}).adventLook === 'christmas' ? 'christmas' : SEASON.lit); } else { r.removeAttribute('data-season'); r.removeAttribute('data-lit'); }
+    if (LOOK) { r.setAttribute('data-season', 'newyear'); r.setAttribute('data-lit', LOOK.look); }
+    const tc = $('meta[name="theme-color"]'); if (tc && LOOK) tc.content = getComputedStyle(r).getPropertyValue('--sky-top').trim();
   }
   // 교회력 절기: js/church.js 의 season 한 줄로 자동/고정/끄기 (js/seasons.js)
   const SEASON = window.MH_SEASONS ? window.MH_SEASONS.current(new URLSearchParams(location.search).get('season') || (window.MH_CHURCH || {}).season || 'auto') : null;
+  // 새해 테마: js/church.js 의 newYear (절기를 주소로 고정해 볼 때는 쉬어요)
+  const LOOK = window.MH_SEASONS && !new URLSearchParams(location.search).get('season') ? window.MH_SEASONS.newYear((window.MH_CHURCH || {}).newYear, new URLSearchParams(location.search).get('look')) : null;
   function xmasDday() {
     const now = new Date(); const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.round((new Date(now.getFullYear(), 11, 25) - t) / 86400000);
@@ -181,6 +185,7 @@
     return SEASON.name;
   }
   function seasonPill() {
+    if (LOOK) return `<a class="season-pill" href="#/season" title="교회력 절기 안내">${LOOK.look === 'snow' ? '☃️' : '🌅'} ${LOOK.dday ? `새해 D-${LOOK.dday}` : `${LOOK.year} 새해`}</a>`;
     if (!SEASON) return '';
     const dd = SEASON.id === 'advent' ? ` · 성탄 D-${xmasDday()}` : SEASON.id === 'christmas' && xmasDday() === 0 ? ' · Merry Christmas' : '';
     return `<a class="season-pill" href="#/season" title="교회력 절기 안내">${SEASON.ico} ${esc(seasonLabel())}${dd}</a>`;
@@ -249,7 +254,33 @@
   }
   // 절기 미니룸: 벽 십자가 아래 절기 색 휘장 + 절기 상징 (대림절은 대림초 화환, 성탄은 트리)
   const LIT_CLOTH = { purple: '#6b4fa0', christmas: '#fbf7ea', white: '#fbf7ea', gold: '#e2b33c', green: '#2e7d4f', red: '#c8322b', black: '#262626', passion: '#7d2a5e' };
+  // 새해 미니룸: 창밖 풍경 + 새해 달력 + 해돋이는 아기 양, 눈밭은 담요 상과 귤
+  function newYearRoomSvg(night) {
+    const r = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+    const sill = r(34, 68, 66, 6, '#fff') + r(40, 65, 14, 3, '#fff') + r(76, 65, 18, 3, '#fff');
+    const frame = r(66, 26, 2, 48, '#7a5532') + r(34, 49, 66, 2, '#7a5532');
+    const cal = r(262, 26, 36, 38, '#fff') + r(262, 26, 36, 10, LOOK.look === 'snow' ? '#d9482f' : '#4b3f8f') + r(268, 22, 3, 7, '#7a5532') + r(289, 22, 3, 7, '#7a5532')
+      + `<text x="280" y="34" font-size="8" fill="#fff" text-anchor="middle">${LOOK.year}</text><text x="280" y="56" font-size="18" font-weight="700" fill="#33465c" text-anchor="middle">1</text>`;
+    if (LOOK.look === 'snow') {
+      const flakes = [[38, 30], [52, 38], [88, 30], [46, 56], [80, 56], [94, 44], [60, 32], [74, 40]].map(([x, y]) => r(x, y, 3, 3, '#fff')).join('');
+      const man = r(80, 58, 12, 10, '#fff') + r(82, 50, 8, 8, '#fff') + r(81, 57, 10, 2, '#d9482f') + r(83, 53, 1, 2, '#2c3f63') + r(87, 53, 1, 2, '#2c3f63') + r(82, 47, 8, 3, '#2c3f63');
+      const orange = (x, y) => r(x + 1, y, 6, 7, '#f59331') + r(x, y + 1, 8, 5, '#f59331') + r(x + 3, y - 1, 2, 2, '#3d9a52') + r(x + 2, y + 1, 2, 1, '#ffc27a');
+      const quilt = r(14, 138, 92, 24, '#3f6fa8') + r(10, 154, 100, 10, '#345d90') + [20, 40, 60, 80].map(x => r(x, 144, 6, 6, '#fff') + r(x + 10, 154, 6, 6, '#d9482f')).join('');
+      return flakes + man + sill + frame + cal + quilt + r(18, 132, 84, 7, '#94653a') + r(18, 132, 84, 2, '#b8814f')
+        + r(40, 126, 32, 6, '#7a5532') + orange(41, 120) + orange(50, 120) + orange(59, 120) + orange(46, 113) + orange(55, 113)
+        + r(82, 122, 10, 10, '#d9482f') + r(92, 124, 3, 5, '#d9482f') + r(85, 116, 2, 4, '#e6eef6') + r(88, 113, 2, 4, '#e6eef6');
+    }
+    const view = night ? '' : r(34, 26, 66, 12, '#8f7cc4') + r(34, 38, 66, 11, '#f0a3ae') + r(34, 49, 66, 10, '#ffc79c') + r(34, 59, 66, 9, '#ffe0a6')
+      + r(52, 57, 30, 11, '#ffd05a') + r(55, 53, 24, 15, '#ffd05a') + r(60, 50, 14, 18, '#ffd05a') + r(56, 58, 22, 10, '#fff1b8') + r(61, 54, 12, 14, '#fff1b8') + r(40, 42, 12, 3, '#ffd9c8') + r(82, 36, 12, 3, '#ffd9c8') + r(34, 63, 24, 5, '#9a78b4') + r(76, 61, 24, 7, '#9a78b4');
+    const wool = '#fffdf8', shade = '#e9deef', face = '#5a4670';
+    const sheep = r(32, 164, 60, 4, '#a87d50') + r(38, 156, 6, 9, face) + r(50, 156, 6, 9, face) + r(62, 156, 6, 9, face) + r(70, 156, 6, 9, face)
+      + r(34, 128, 42, 28, wool) + r(30, 134, 50, 18, wool) + r(40, 124, 28, 6, wool) + r(34, 150, 42, 6, shade) + r(38, 134, 6, 3, shade) + r(50, 140, 6, 3, shade) + r(40, 144, 6, 3, shade)
+      + r(70, 122, 20, 22, face) + r(68, 118, 22, 8, wool) + r(72, 115, 14, 4, wool) + r(64, 126, 6, 5, face) + r(90, 126, 6, 5, face) + r(75, 130, 3, 4, '#fff') + r(84, 130, 3, 4, '#fff') + r(76, 131, 2, 3, '#1d1430') + r(85, 131, 2, 3, '#1d1430') + r(72, 136, 3, 2, '#f7a3b0') + r(86, 136, 3, 2, '#f7a3b0')
+      + r(68, 144, 20, 4, '#f08a3c') + r(76, 147, 5, 5, '#ffd05a');
+    return view + (night ? '' : frame) + sill + cal + sheep;
+  }
   function seasonRoomSvg(night) {
+    if (LOOK) return `<g aria-hidden="true">${newYearRoomSvg(night)}</g>`;
     if (!SEASON) return '';
     const cloth = LIT_CLOTH[SEASON.lit] || '#fbf7ea';
     const trim = SEASON.lit === 'black' ? '#777' : '#d4a017';
@@ -1033,7 +1064,7 @@
       <div class="m-only card">${miniCalHtml()}</div>
       <h2 class="sec-title">${esc(S.profile.nick)}의 미니룸 <small>화분: ${plant.name}</small></h2>
       <div class="miniroom">${miniroomSvg(S.profile.avatar, mood ? mood.emoji : '', st.total)}
-        ${SEASON ? `<a class="mr-season" href="#/season"><b>${SEASON.ico} ${esc(seasonLabel())} · ${esc(SEASON.color)}</b> ${esc(SEASON.meaning)}${SEASON.id === 'advent' ? ` <span class="muted">(대림초 ${SEASON.adventWeek}개 켜짐)</span>` : ''}</a>` : ''}<div class="mr-cap"><span>묵상할수록 화분이 자라요 🌱</span><span>총 ${st.total}회</span></div></div>
+        ${LOOK ? `<div class="mr-season"><b>이것이 아침마다 새로우니 주의 성실이 크도소이다</b> <span class="muted">예레미야애가 3:23 · 개역한글</span></div>` : SEASON ? `<a class="mr-season" href="#/season"><b>${SEASON.ico} ${esc(seasonLabel())} · ${esc(SEASON.color)}</b> ${esc(SEASON.meaning)}${SEASON.id === 'advent' ? ` <span class="muted">(대림초 ${SEASON.adventWeek}개 켜짐)</span>` : ''}</a>` : ''}<div class="mr-cap"><span>묵상할수록 화분이 자라요 🌱</span><span>총 ${st.total}회</span></div></div>
       <div class="card yellow small">${esc(encouragement(st))}</div>
       ${wordCard(today, true)}
       <div class="card sky row between"><span class="small">⏳ 오늘 하나님 앞에 머문 시간<br><b data-ktoday style="font-size:1.2rem">${fmtDur(kTodaySec())}</b></span><a class="btn small primary" href="#/qt">${S.timer ? '카이로스 이어가기' : '▶ 카이로스 시작'}</a></div>
@@ -2189,7 +2220,7 @@
     return `<div class="stack">
       <h2 class="sec-title">⛪ 교회력 절기</h2>
       ${SEASON ? `<div class="card yellow"><b>지금은 ${SEASON.ico} ${esc(seasonLabel())}</b> · ${esc(SEASON.color)}<br>${esc(SEASON.meaning)}${SEASON.id === 'advent' ? `<br><span class="small">미니룸 대림초가 ${SEASON.adventWeek}개 켜졌어. 소망·평화·기쁨·사랑, 그리고 성탄에 가운데 그리스도의 초를 켜.</span>` : ''}</div>` : ''}
-      <p class="small muted" style="margin:0">홈피 색과 미니룸 꾸밈이 교회력 절기를 따라 바뀌어.</p>
+      <p class="small muted" style="margin:0">홈피 색과 미니룸 꾸밈이 교회력 절기를 따라 바뀌어.${LOOK ? ' 지금은 새해를 맞아 새해 화면이야. 1월이 지나면 다시 절기 색으로 돌아가.' : ''}</p>
       <div class="table-wrap"><table class="season-table">
         <thead><tr><th>주기</th><th>절기</th><th>시기</th><th>색상</th><th>의미</th></tr></thead>
         <tbody>${order.map(id => { const x = M.LIST[id]; return `<tr${id === cur ? ' class="now" aria-current="true"' : ''}><td>${esc(x.cycle)}</td><td><b>${x.ico} ${esc(x.name)}</b></td><td>${esc(x.when)}</td><td><span class="sw" style="background:${sw[x.lit]}"></span>${esc(x.color)}</td><td>${esc(x.meaning)}</td></tr>`; }).join('')}</tbody>
