@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.7.10';
+  const VERSION = '1.7.11';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -2179,6 +2179,10 @@
     const t = todayStr();
     return (C.events || []).filter(ev => (ev.end || ev.date) >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, n);
   }
+  function pastEvents() { // 최근에 끝난 일정부터
+    const t = todayStr();
+    return (C.events || []).filter(ev => (ev.end || ev.date) < t).sort((a, b) => (b.end || b.date).localeCompare(a.end || a.date));
+  }
   function eventItem(ev) {
     const [ic, lb] = catOf(ev.cat);
     return `<button class="entry-item" data-ev="${esc(ev.date + '|' + ev.title)}"><span class="ei-top"><span>${prettyDate(ev.date)}${ev.end ? ' ~ ' + prettyDate(ev.end) : ''}</span><span>${ic} ${lb}</span></span><span class="ei-apply">${esc(ev.title)}</span></button>`;
@@ -2223,13 +2227,20 @@
     const up = upcoming(3);
     return `<div class="mini-cal" aria-label="청소년부 활동 캘린더">
       <div class="mc-title">📆 청소년부 활동 캘린더</div>
+      ${up.length ? `<div class="mc-up">${up.map(ev => `<button class="mc-item" data-mcev="${esc(ev.date + '|' + ev.title)}"><span class="tiny muted">${esc(ev.date.slice(5).replace('-', '/'))}${ev.end ? '~' + esc(ev.end.slice(5).replace('-', '/')) : ''}</span> ${catOf(ev.cat)[0]} ${esc(ev.title)}</button>`).join('')}</div>` : ''}
       <div class="cal-head"><button class="btn small" data-mon3="-1" aria-label="이전 달">◀</button><b>${y}년 ${m}월</b><button class="btn small" data-mon3="1" aria-label="다음 달">▶</button></div>
       <div class="cal ev-cal mini">${cells}</div>
       ${C.weekly ? `<div class="tiny muted mc-weekly">🙏 ${esc(C.weekly)}</div>` : ''}
-      <div class="mc-up">${up.map(ev => `<button class="mc-item" data-mcev="${esc(ev.date + '|' + ev.title)}"><span class="tiny muted">${esc(ev.date.slice(5).replace('-', '/'))}${ev.end ? '~' + esc(ev.end.slice(5).replace('-', '/')) : ''}</span> ${catOf(ev.cat)[0]} ${esc(ev.title)}</button>`).join('')}</div>
       <a class="tiny" href="#/church">전체 일정·공지 보기 →</a>
     </div>`;
   }
+  // 앱을 켜 둔 채 날이 바뀌면, 돌아왔을 때 홈과 소식의 일정을 새 날짜로 다시 그림
+  let drawnDay = todayStr();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || drawnDay === todayStr()) return;
+    drawnDay = todayStr(); calMonth2 = calMonth3 = null;
+    if (/^#\/(home|church)\b|^#?\/?$/.test(location.hash) && !$('#modal-root').children.length) render();
+  });
   function mountMiniCal() {
     $$('[data-mon3]').forEach(b => b.onclick = () => {
       const [y, m] = calMonth3.split('-').map(Number); const d = new Date(y, m - 1 + Number(b.dataset.mon3), 1);
@@ -2246,20 +2257,22 @@
     const today = todayStr();
     if (!calMonth2) calMonth2 = today.slice(0, 7);
     const { y, m, cells } = calCells(calMonth2, today, 'data-evday');
-    const monthEvents = (C.events || []).filter(ev => ev.date.startsWith(calMonth2) || (ev.end || '').startsWith(calMonth2)).sort((a, b) => a.date.localeCompare(b.date));
+    const next = upcoming(), past = pastEvents();
     return `<div class="stack">
       <h2 class="sec-title">📢 Youth 소식 <small>사랑하는교회 청소년부</small></h2>
       ${(C.notices || []).length ? `<div class="card yellow small"><b>📢 청소년부 공지</b><ul style="margin:4px 0 0;padding-left:18px">${C.notices.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
       ${(C.events || []).some(ev => ev.apply) ? applyCard() : ''}
       <a class="card sky small" href="#/praise" style="text-decoration:none;color:inherit">🎵 이번 주 찬양플리 듣기 →</a>
       <h2 class="sec-title">📆 청소년부 캘린더 ${C.calendarIsSample ? '<small><span class="sample-badge">예시 일정</span></small>' : ''}</h2>
+      <h3 class="sermon-h">다가올 일정</h3>
+      ${next.length ? next.map(eventItem).join('') : '<div class="card paper small center">아직 등록된 다음 일정이 없어.</div>'}
       <div class="card">
         <div class="cal-head"><button class="btn small" data-mon2="-1" aria-label="이전 달">◀</button><b>${y}년 ${m}월</b><button class="btn small" data-mon2="1" aria-label="다음 달">▶</button></div>
         <div class="cal ev-cal">${cells}</div>
         <div class="tiny muted" style="margin-top:6px">🙏 예배 · ⛺ 수련회 · 🎉 행사 · 🤝 섬김 · 📢 공지 · 날짜를 누르면 자세히 볼 수 있어</div>
       </div>
       ${C.weekly ? `<div class="card sky small">🙏 ${esc(C.weekly)}</div>` : ''}
-      ${monthEvents.length ? monthEvents.map(eventItem).join('') : '<div class="card paper small center">이 달에는 등록된 일정이 없어.</div>'}
+      ${past.length ? `<h3 class="sermon-h">지난 일정</h3>${past.map(eventItem).join('')}` : ''}
     </div>`;
   }
   function viewPraise() {
