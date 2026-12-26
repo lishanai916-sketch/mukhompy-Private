@@ -365,7 +365,7 @@
     { id: 'message', label: 'Message', ico: '🕯️' },
     { id: 'read', label: '성경통독', ico: '📚' },
     { id: 'qt', label: '카이로스QT', ico: '⏳' },
-    { id: 'diary', label: '동행일기', ico: '📅' },
+    { id: 'diary', label: '마음일기', ico: '📅' },
     { id: 'share', label: '은혜나눔', ico: '📝' },
     { id: 'praise', label: '찬양플리', ico: '🎵' },
     { id: 'guest', label: '방명록', ico: '💌' },
@@ -1733,7 +1733,7 @@
         ${area('tomorrow', '🌅 내일 예수님과 함께하고 싶은 일', '내일 한 가지')}
         <div class="row between"><span class="tiny muted" id="w-saved">✓ 자동 저장돼 · 이 기기에만</span>${S.walk[walkDate] ? '<button class="btn small danger" id="w-del">이 날 일기 삭제</button>' : ''}</div>
       </div>
-      ${dates.length ? `<h2 class="sec-title">지난 동행 일기</h2><div class="stack">${dates.map(d => { const x = S.walk[d]; const lv = WALK_LEVELS.find(l => l.v === x.level); return `<a class="entry-item" href="#/walk/${d}" style="text-decoration:none;color:inherit"><span class="ei-top"><span>${prettyDate(d)}</span><span>${lv ? '👣 ' + esc(lv.label) : ''}</span></span><span class="ei-apply">${esc((x.moments[0] && x.moments[0].x) || x.thanks || '(순간 기록 없음)')}</span><span class="tiny muted">순간 ${x.moments.length}개</span></a>`; }).join('')}</div>` : ''}
+      ${dates.length ? `<h2 class="sec-title">지난 마음일기</h2><div class="stack">${dates.map(d => { const x = S.walk[d]; const lv = WALK_LEVELS.find(l => l.v === x.level); return `<a class="entry-item" href="#/walk/${d}" style="text-decoration:none;color:inherit"><span class="ei-top"><span>${prettyDate(d)}</span><span>${lv ? '👣 ' + esc(lv.label) : ''}</span></span><span class="ei-apply">${esc((x.moments[0] && x.moments[0].x) || x.thanks || '(순간 기록 없음)')}</span><span class="tiny muted">순간 ${x.moments.length}개</span></a>`; }).join('')}</div>` : ''}
     </div>`;
   }
   function mountWalk(main) {
@@ -1767,7 +1767,7 @@
       ta.onblur = () => { if (findCrisis([ta.value])) showHelp(); };
     });
     const del = $('#w-del', main); if (del) del.onclick = async () => {
-      if (!(await confirmBox('동행 일기 삭제', `${prettyDate(d)} 예수동행 일기를 지울까?`, '삭제', true))) return;
+      if (!(await confirmBox('마음일기 삭제', `${prettyDate(d)} 예수동행 일기를 지울까?`, '삭제', true))) return;
       delete S.walk[d]; save(); render();
     };
   }
