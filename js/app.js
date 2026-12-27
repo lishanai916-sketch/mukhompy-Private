@@ -447,7 +447,7 @@
         <main class="main" id="main">${S.sample ? `<div class="card pink small" style="margin-bottom:10px">지금은 <b>샘플 데이터</b>로 둘러보는 중이야. <button class="btn small" data-clear-sample>샘플 지우고 시작</button></div>` : ''}${inner}</main>
       </div>
     </div>
-    <p class="footer-note">🔒 일기는 이 기기에만, 나눔 글과 출석 체크만 청소년부 서버에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>함께 읽기: YouVersion '${esc(D.TOGETHER_NAME)}' · 폰트: 갈무리(OFL)</p>`;
+    <p class="footer-note">🔒 일기는 이 기기에만, 나눔 글과 출석 체크만 청소년부 서버에 · <a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>묵상 플랜: YouVersion '${esc(D.TOGETHER_NAME)}' · 폰트: 갈무리(OFL)</p>`;
   }
   function mountShell() {
     $$('[data-share-hompy]').forEach(b => { b.onclick = shareHompy; });
@@ -1493,8 +1493,8 @@
         <div class="wc-ref">📜 ${refLinks(p.ref)}</div>
         <div class="wc-key">${esc(p.key)}</div>
         ${compact ? '' : `<div class="wc-note">${esc(p.note)}</div>`}
-        <a class="btn small" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 YouVersion ‘태초부터 영원까지’ 읽기 ↗</a>
-        <div class="tiny muted">버튼을 누르면 우리가 함께 읽는 YouVersion 플랜 '${esc(D.TOGETHER_NAME)}' 초대가 열려. 이 카드의 말씀은 플랜의 오늘 말씀과 달라. 카드의 장절을 누르면 성경 앱에서 그 장이 열리고, 핵심 한 줄·해설·질문은 묵상홈피가 쓴 글이야.</div>
+        <a class="btn small" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">📖 YouVersion ‘태초부터 영원까지’ 읽기 ↗</a>
+        <div class="tiny muted">버튼을 누르면 YouVersion 플랜 '${esc(D.TOGETHER_NAME)}'이 바로 열려. 처음에는 '묵상 계획 시작'을 눌러 줘. 이 카드의 말씀은 플랜의 오늘 말씀과 달라. 카드의 장절을 누르면 성경 앱에서 그 장이 열리고, 핵심 한 줄·해설·질문은 묵상홈피가 쓴 글이야.</div>
       </div>
     </article>`;
   }
@@ -1978,6 +1978,7 @@
           ${week.map((d, i) => `<div class="kw ${d === today ? 'now' : ''}"><div class="kw-bar"><i style="height:${Math.round(secs[i] / max * 100)}%"></i></div><span>${DOW[i]}</span></div>`).join('')}
         </div>
         <div class="tiny muted center">이번 주 합계 ${fmtDur(weekSum)}</div>
+        <a class="btn small" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">📖 ‘태초부터 영원까지’ 읽기 ↗</a>
         <a class="btn small ghost" href="#/praise">🎵 찬양플리 들으며 머물기</a>
       </div>
     </section>
@@ -2077,7 +2078,7 @@
         <div class="f-state">${running ? '하나님 앞에 머무는 중…' : '잠깐 멈춤'}</div>
         ${leftWhileRunning && !running ? '<div class="f-note">다른 앱으로 나가서 타이머를 멈췄어. 준비되면 계속해.</div>' : ''}
         <div class="f-key">하나님의 시간 속으로<br><small>God's time</small></div>
-        <a class="btn small" data-f="word" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">🤝 ‘태초부터 영원까지’ 읽기 ↗</a>
+        <a class="btn small" data-f="word" href="${esc(D.TOGETHER_URL)}" target="_blank" rel="noopener">📖 ‘태초부터 영원까지’ 읽기 ↗</a>
         <div class="f-today">오늘 머문 시간 <b data-ktoday>${fmtDur(kTodaySec())}</b></div>
       </div>
       <div class="f-btns">
@@ -2536,7 +2537,7 @@
       <div class="field small">글자 크기</div><div class="chips">${opt('fs', 's', '작게', s.fs)}${opt('fs', 'm', '보통', s.fs)}${opt('fs', 'l', '크게', s.fs)}${opt('fs', 'xl', '아주 크게', s.fs)}</div>
 
       <h2 class="sec-title">말씀 플랜</h2>
-      <p class="small" style="margin:0">말씀 카드는 30일 순서 중 오늘 <b>${planFor(todayStr()).day}일째</b>에 맞춰져 있어. 다르면 바꿔 줘. YouVersion에서 함께 읽는 플랜의 진도는 성경 앱에서 따로 볼 수 있어.</p>
+      <p class="small" style="margin:0">말씀 카드는 30일 순서 중 오늘 <b>${planFor(todayStr()).day}일째</b>에 맞춰져 있어. 다르면 바꿔 줘. YouVersion 플랜의 진도는 성경 앱에서 따로 볼 수 있어.</p>
       <div class="link-box"><input class="input" type="number" inputmode="numeric" min="1" max="${D.PLAN.length}" id="s-planday" value="${planFor(todayStr()).day}" aria-label="오늘 읽을 날"><button class="btn small" id="s-planday-save">오늘을 이 날로</button></div>
 
       <h2 class="sec-title">잠금</h2>
@@ -2556,7 +2557,7 @@
 
       <h2 class="sec-title">정보</h2>
       <p class="small" style="margin:0"><a href="#/privacy">개인정보 안내</a> · <a href="#/help">도움이 필요할 때</a><br>
-      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀 카드 장절 순서: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공), 함께 읽기: YouVersion '${esc(D.TOGETHER_NAME)}' 플랜(Love God Greatly 제공) 초대 링크, 말씀 카드·고민 카드·성경통독 장절은 YouVersion 성경 앱(새번역) 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
+      <span class="tiny muted">묵상홈피 v${VERSION} · 사랑하는교회 청소년부 · 말씀 카드 장절 순서: YouVersion '${esc(D.PLAN_NAME)}' 플랜(The Chosen 제공), 묵상 플랜: YouVersion '${esc(D.TOGETHER_NAME)}'(Love God Greatly 제공), 말씀 카드·고민 카드·성경통독 장절은 YouVersion 성경 앱(새번역) 링크 · QR: qrcode-generator(MIT) · 폰트: 갈무리(Galmuri, SIL OFL 1.1) · 해설과 질문은 교역자 검수 후 수정될 수 있어요.</span></p>
     </div>`;
   }
   function mountSettings(main) {
