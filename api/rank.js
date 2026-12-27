@@ -4,15 +4,14 @@
  * 일기 내용은 올라가지 않아요. 기록은 40일 뒤 자동으로 지워져요.
  *
  * GET  /api/rank?range=day|week&date=YYYY-MM-DD&pid=...   오늘 / 이번 주(일~토) 순위
- * POST /api/rank  {code, pid, nick, avatar, date, sec, live}   내 오늘 기록 올리기 (입장 코드 필요)
- * POST /api/rank  {code, pid, leave: true, date}               랭킹에서 빠지기 (최근 기록 지움)
+ * POST /api/rank  {pid, nick, avatar, date, sec, live}   내 오늘 기록 올리기
+ * POST /api/rank  {pid, leave: true, date}               랭킹에서 빠지기 (최근 기록 지움)
  */
 const crypto = require('crypto');
 
 const DAY_CAP = 6 * 3600;           // 하루 최대 6시간까지만 인정
 const TTL = String(40 * 86400);     // 40일 뒤 자동 삭제
 const LIVE_MS = 3 * 60 * 1000;      // 3분 안에 신호가 있으면 '지금 머무는 중'
-const DEMO_ENTRY_HASH = 'ec75ebeecd5a0aee4f8786c3461cec2f6e69782bc3c386d0bdec8587ea044a66';
 
 function redisConf() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -27,14 +26,6 @@ async function redis(cmd) {
   return j.result;
 }
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
-function safeEq(a, b) {
-  const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
-}
-function codeOk(code) {
-  const norm = String(code || '').trim().toUpperCase();
-  return !!norm && safeEq(sha('mukhompy:' + norm), process.env.ENTRY_CODE_HASH || DEMO_ENTRY_HASH);
-}
 const clip = (s, n) => Array.from(String(s || '').replace(/[\r\n]/g, ' ')).slice(0, n).join('').trim();
 async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
@@ -89,7 +80,6 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === 'POST') {
       const b = await readBody(req);
-      if (!codeOk(b.code)) return send(res, 403, { error: 'code', message: '입장 코드가 맞지 않아요.' });
       const pid = String(b.pid || '');
       if (!/^[a-z0-9]{8,24}$/.test(pid)) return send(res, 400, { error: 'pid' });
       const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
