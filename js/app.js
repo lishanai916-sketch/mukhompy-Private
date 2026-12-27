@@ -13,7 +13,7 @@
   function defaultState() {
     return {
       v: 1, profile: null, entries: {}, guestbook: [], draft: null, sample: false,
-      kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [], reading: {}, att: null,
+      kairos: {}, timer: null, walk: {}, secrets: [], joined: null, myPosts: [], reading: {}, att: null, who: null, whoSkip: false,
       settings: { theme: 'auto', fs: 'm', pinHash: null, pinSalt: null, charStyle: 'art' }
     };
   }
@@ -756,28 +756,81 @@
    * 이 기기에는 S.who = { c: 반, n: 이름 } 으로 남아 한 번만 적으면 된다. */
   const CLASSES = ['중1 여', '중1 남', '중2 남', '중2·3 여', '중3 남 A', '중3 남 B', '고1', '고2·3 남', '고2·3 여']; // 출석 명단이 없을 때
   let whoOff = false; // 이번 글만 이름 없이
+  async function loadAtt() { if (!attInfo) { const r = await api('GET', '/api/attend'); if (r.ok) attInfo = r.data; } return attInfo; }
+  const classList = () => (attInfo && attInfo.classes && attInfo.classes.length ? attInfo.classes : CLASSES);
+  // 반과 이름을 고치면 은혜나눔(S.who)과 출석 체크(S.att)가 같이 바뀐다
+  function setMe(c, n) {
+    S.who = { c, n }; S.whoSkip = false;
+    if (S.att && (S.att.c !== c || S.att.n !== n)) S.att = null;
+  }
+  /* 반 고르기 + 이름 쓰기 (첫 화면, 홈, 설정). 명단에 있는 이름은 보여 주지 않고 직접 쓰게 한다.
+   * v = { c, n, none } 에 바로 담긴다. none = 아직 반이 없는 새 친구나 선생님 */
+  function meForm(box, v) {
+    const draw = () => {
+      const chips = classList().map(c => `<button type="button" class="chip" data-me-c="${esc(c)}" aria-pressed="${!v.none && c === v.c}">${esc(c)}</button>`).join('');
+      const name = v.none
+        ? '<p class="tiny muted" style="margin:0">괜찮아! 닉네임만으로 쓸 수 있어. 반이 생기면 설정에서 적어 줘.</p>'
+        : `<label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로 · 전도사님만 볼 수 있어</span><input class="input" type="text" data-me-n maxlength="12" autocomplete="off" placeholder="예: 홍길동" value="${esc(v.n || '')}"></label>`;
+      box.innerHTML = `<div class="field">우리 반</div>
+        <div class="chips" style="margin:6px 0 10px">${chips}<button type="button" class="chip" data-me-none aria-pressed="${!!v.none}">아직 반이 없어</button></div>
+        ${name}`;
+      $$('[data-me-c]', box).forEach(b => { b.onclick = () => { v.c = b.dataset.meC; v.none = false; draw(); }; });
+      $('[data-me-none]', box).onclick = () => { v.none = !v.none; draw(); };
+      const n = $('[data-me-n]', box); if (n) n.oninput = () => { v.n = n.value; };
+    };
+    if (!v.c) v.c = linkClass(classList());
+    draw();
+    const before = classList().join('|');
+    loadAtt().then(() => {
+      if (!box.isConnected || classList().join('|') === before) return;
+      if (!classList().includes(v.c)) v.c = linkClass(classList());
+      draw();
+    });
+  }
+  function meCheck(v) { // 저장해도 되면 '', 아니면 안내 문구
+    if (v.none) return '';
+    if (!v.c) return '우리 반을 골라 줘';
+    return String(v.n || '').trim() ? '' : '이름을 적어 줘. 전도사님만 볼 수 있어';
+  }
+  function meSave(v) {
+    if (v.none) { S.who = null; S.att = null; S.whoSkip = true; } else setMe(v.c, v.n.trim());
+  }
+  // 이 화면이 생기기 전에 홈피를 만든 친구에게 홈에서 한 번 묻는다
+  const meNeeded = () => !S.sample && !S.who && !S.att && !S.whoSkip;
+  function drawMeCard(box, done) {
+    const v = { c: '', n: '' };
+    box.innerHTML = `<div class="card yellow att"><b>👋 우리 반과 이름을 알려 줘</b>
+      <span class="tiny">친구들에게는 닉네임만 보여. 반과 이름은 이 휴대폰에 저장되고, 출석 체크를 누르거나 글을 올릴 때만 <b>전도사님께</b> 전해져. <a href="#/privacy">자세히</a></span>
+      <div id="me-form"></div><button class="btn primary block" id="me-save">저장</button></div>`;
+    meForm($('#me-form', box), v);
+    $('#me-save', box).onclick = () => {
+      const m = meCheck(v); if (m) { toast(m); return; }
+      meSave(v); if (save()) toast('저장했어!');
+      box.innerHTML = ''; done();
+    };
+  }
   async function mountWho(box) {
-    if (!attInfo) { const r = await api('GET', '/api/attend'); if (r.ok) attInfo = r.data; }
+    await loadAtt();
     if (box.isConnected) drawWho(box);
   }
   function drawWho(box, edit) {
-    const classes = attInfo && attInfo.classes && attInfo.classes.length ? attInfo.classes : CLASSES;
+    const classes = classList();
     const w = S.who && classes.includes(S.who.c) ? S.who : null;
     const offBtn = '<label class="att-check small"><input type="checkbox" id="who-off"> 이번 글은 이름 없이 올릴래</label>';
     const bindOff = () => { const o = $('#who-off', box); o.checked = whoOff; o.onchange = () => { whoOff = o.checked; const f = $('#who-form', box); if (f) f.hidden = whoOff; }; o.onchange(); };
     if (w && !edit) {
-      box.innerHTML = `<div class="who-box small"><div class="row between"><span>👩‍🏫 선생님만 보는 이름<br><b>${esc(w.c)} ${esc(w.n)}</b></span><button type="button" class="att-link" id="who-edit">바꾸기</button></div>
+      box.innerHTML = `<div class="who-box small"><div class="row between"><span>👩‍🏫 전도사님만 보는 이름<br><b>${esc(w.c)} ${esc(w.n)}</b></span><button type="button" class="att-link" id="who-edit">바꾸기</button></div>
         <span class="tiny muted">친구들에게는 닉네임 <b>${esc(S.profile.nick)}</b>만 보여.</span>${offBtn}</div>`;
       $('#who-edit', box).onclick = () => { whoOff = false; drawWho(box, true); }; bindOff();
       return;
     }
     const pre = w || (S.att && classes.includes(S.att.c) ? S.att : null);
     let cls = (pre && pre.c) || linkClass(classes);
-    box.innerHTML = `<div class="who-box small"><b>👩‍🏫 선생님께 누가 썼는지 알려 줘</b>
-      <span class="tiny muted">친구들에게는 닉네임 <b>${esc(S.profile.nick)}</b>만 보여. 반과 이름은 <b>담당 선생님만</b> 볼 수 있어.</span>
+    box.innerHTML = `<div class="who-box small"><b>👩‍🏫 전도사님께 누가 썼는지 알려 줘</b>
+      <span class="tiny muted">친구들에게는 닉네임 <b>${esc(S.profile.nick)}</b>만 보여. 반과 이름은 <b>전도사님만</b> 볼 수 있어.</span>
       <div id="who-form"><div class="field small">우리 반</div><div class="chips">${classes.map(c => `<button type="button" class="chip" data-who-c="${esc(c)}" aria-pressed="${c === cls}">${esc(c)}</button>`).join('')}</div>
         <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="who-n" maxlength="12" autocomplete="off" value="${esc((pre && pre.n) || '')}"></label>
-        <label class="att-check tiny" style="margin-top:8px"><input type="checkbox" id="who-ok"> 읽었어. 앞으로 올리는 글에 내 반과 이름을 붙여 선생님께 보일게. 이름은 90일 뒤 지워져.</label></div>
+        <label class="att-check tiny" style="margin-top:8px"><input type="checkbox" id="who-ok"> 읽었어. 앞으로 올리는 글에 내 반과 이름을 붙여 전도사님께 보일게. 이름은 90일 뒤 지워져.</label></div>
       ${offBtn}</div>`;
     $$('[data-who-c]', box).forEach(b => b.onclick = () => { cls = b.dataset.whoC; $$('[data-who-c]', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     box.whoRead = () => ({ c: cls, n: $('#who-n', box).value.trim(), ok: $('#who-ok', box).checked });
@@ -790,9 +843,9 @@
     if (f) {
       const v = box.whoRead();
       if (!v.c) return { stop: '우리 반을 골라 줘' };
-      if (!v.n) return { stop: '이름을 적어 줘. 선생님만 볼 수 있어' };
+      if (!v.n) return { stop: '이름을 적어 줘. 전도사님만 볼 수 있어' };
       if (!v.ok) return { stop: '이름 안내를 읽고 체크해 줘' };
-      S.who = { c: v.c, n: v.n }; save(); drawWho(box);
+      setMe(v.c, v.n); save(); drawWho(box);
     }
     return S.who ? { who: { c: S.who.c, n: S.who.n, agree: true } } : { stop: '잠깐 뒤에 다시 눌러 줘' };
   }
@@ -1008,11 +1061,12 @@
   }
   async function mountAttend(box) {
     if (!box || S.sample) return;
-    if (!attInfo) { const r = await api('GET', '/api/attend'); if (!r.ok) return; attInfo = r.data; }
-    if (attInfo.open && box.isConnected) drawAttend(box);
+    if (meNeeded()) { drawMeCard(box, () => mountAttend(box)); return; }
+    await loadAtt();
+    if (attInfo && attInfo.open && box.isConnected) drawAttend(box);
   }
   function drawAttend(box, edit) {
-    const done = attDone(); const a = S.att && attInfo.classes.includes(S.att.c) ? S.att : null;
+    const done = attDone(); const who = S.att || S.who; const a = who && attInfo.classes.includes(who.c) ? who : null;
     if (done && a && !edit) {
       box.innerHTML = `<div class="card mint att"><b>✅ 오늘 출석했어! ${esc(a.n)}, 와 줘서 고마워</b>
         <div class="row between"><span class="small">${done.r ? '📖 성경 읽기도 표시했어' : '오늘 성경도 읽었으면 눌러 줘'}</span>${done.r ? '' : '<button class="btn small" id="att-read">📖 성경도 읽었어요</button>'}</div></div>`;
@@ -1022,18 +1076,19 @@
     if (a && !edit) {
       box.innerHTML = `<div class="card yellow att"><b>🙋 ${esc(a.n)}, 오늘 왔구나!</b>
         <button class="btn primary block" id="att-go">오늘 왔어요</button>
-        <div class="row between"><label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label><button class="att-link" id="att-edit">${esc(a.c)} ${esc(a.n)} 바꾸기</button></div></div>`;
+        <div class="row between"><label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label><button class="att-link" id="att-edit">${esc(a.c)} ${esc(a.n)} 바꾸기</button></div>
+        ${S.att ? '' : '<span class="tiny muted">누르면 반, 이름, 온 날짜와 시각, 성경 읽기 표시가 청소년부 서버에 90일 동안 저장되고 전도사님만 볼 수 있어. 안 눌러도 괜찮아.</span>'}</div>`;
       $('#att-go', box).onclick = e => sendAttend(box, a.c, a.n, $('#att-r', box).checked, e.currentTarget);
       $('#att-edit', box).onclick = () => drawAttend(box, true);
       return;
     }
-    const pre = a || (S.who && attInfo.classes.includes(S.who.c) ? S.who : null); // 은혜나눔에서 적은 이름이 있으면 미리 채움
-    let cls = (pre && pre.c) || linkClass(attInfo.classes);
+    const pre = a || S.att || S.who; // 반 이름이 바뀌었어도 이름은 채워 둔다
+    let cls = (a && a.c) || linkClass(attInfo.classes);
     box.innerHTML = `<div class="card yellow att"><b>🙋 출석 체크</b>
       <div class="field small">우리 반</div><div class="chips">${attInfo.classes.map(c => `<button type="button" class="chip" data-att-c="${esc(c)}" aria-pressed="${c === cls}">${esc(c)}</button>`).join('')}</div>
       <label class="field">이름 <span class="tiny muted">별명 말고 진짜 이름으로</span><input class="input" type="text" id="att-n" maxlength="12" autocomplete="off" value="${esc((pre && pre.n) || '')}"></label>
       <label class="att-check small"><input type="checkbox" id="att-r"> 오늘 성경도 읽었어요</label>
-      <div class="att-note tiny">반, 이름, 온 날짜와 시각, 성경 읽기 표시가 청소년부 서버에 90일 동안 저장되고 <b>담당 선생님만</b> 볼 수 있어. 안 해도 홈피는 그대로 쓸 수 있어. <a href="#/privacy">자세히</a>
+      <div class="att-note tiny">반, 이름, 온 날짜와 시각, 성경 읽기 표시가 청소년부 서버에 90일 동안 저장되고 <b>전도사님만</b> 볼 수 있어. 안 해도 홈피는 그대로 쓸 수 있어. <a href="#/privacy">자세히</a>
         <label class="att-check"><input type="checkbox" id="att-ok"> 읽었어. 내 출석을 남길게.</label></div>
       <button class="btn primary block" id="att-go">오늘 왔어요</button>${a ? '<button class="att-link" id="att-back">취소</button>' : ''}</div>`;
     $$('[data-att-c]', box).forEach(b => b.onclick = () => { cls = b.dataset.attC; $$('[data-att-c]', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
@@ -1055,7 +1110,9 @@
       return;
     }
     const d = attDone();
-    S.att = { c, n, last: { date: r.data.date, r: read || !!(d && S.att.n === n && d.r) } };
+    const r0 = !!(d && S.att.n === n && d.r);
+    if (S.who) setMe(c, n);
+    S.att = { c, n, last: { date: r.data.date, r: read || r0 } };
     save(); toast(read ? '출석과 성경 읽기를 표시했어!' : '출석했어! 🙌'); drawAttend(box);
   }
 
@@ -1299,6 +1356,7 @@
   // 온보딩 단계: 'test'(MBTI 성경인물 테스트) → 'form'(닉네임·캐릭터)
   let obStep = 'test';
   let obMbti = null;
+  const ob = { nick: '', intro: '', me: { c: '', n: '' } }; // 테스트를 다시 하고 와도 적던 것이 남게
   function viewOnboard() {
     if (obStep === 'test') return '<div id="ob-mbti"></div>';
     const fig = obMbti ? D.MBTI_FIGURES[obMbti] : null;
@@ -1309,18 +1367,19 @@
         <p class="muted small" style="margin:0">청소년부 친구들이 매일 묵상을 남기고 함께 나누는 미니홈피야.<br>오늘의 말씀 → 마음 체크 → 묵상 일기 → 나눔, 하루 5분이면 돼.</p>
       </div>
       <div class="card sky small">
-        🔒 <b>내 묵상 일기는 내 폰에만 저장돼.</b> 내가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판에 올라가. 공개글은 친구들이, 비밀글은 선생님만 볼 수 있어.<br>
+        🔒 <b>내 묵상 일기는 내 폰에만 저장돼.</b> 내가 <b>📝 나눔</b>에 직접 올린 글만 청소년부 게시판에 올라가. 공개글은 친구들이, 비밀글은 전도사님만 볼 수 있어.<br>
         대신 브라우저 데이터를 지우거나 폰을 바꾸면 사라지니까, 가끔 <b>설정 → 백업</b>을 해 줘.<br>
-        실명 말고 <b>닉네임</b>을 써 줘. 진짜 이름은 <b>출석 체크</b>와 <b>은혜나눔</b>에서만 받고 선생님만 볼 수 있어.
+        친구들에게는 <b>닉네임</b>만 보여. 반과 진짜 이름은 이 휴대폰에 저장되고, <b>출석 체크</b>를 누르거나 <b>은혜나눔</b>에 글을 올릴 때만 전도사님께 전해져. 전도사님께 간 이름은 90일 뒤 지워져.
       </div>
+      <div id="ob-me"></div>
       <label class="field">홈피에서 쓸 닉네임 (최대 ${MAX.nick}자)
-        <input class="input" type="text" id="ob-nick" maxlength="${MAX.nick}" placeholder="예: 말씀새싹" autocomplete="off"></label>
+        <input class="input" type="text" id="ob-nick" maxlength="${MAX.nick}" placeholder="예: 말씀새싹" autocomplete="off" value="${esc(ob.nick)}"> <span class="tiny muted">친구들에게 보이는 이름이야. 실명 말고 별명으로 지어 줘.</span></label>
       <div class="field">내 성경인물 캐릭터
         ${fig ? `<div class="card yellow small">📖 테스트 결과 <b>${esc(obMbti)} · ${esc(fig.name)}</b> 타입! ${esc(fig.name)} 캐릭터가 골라져 있어. 다른 성경인물로 바꿔도 돼.</div>` : ''}
         ${avatarPick('ob-avatar', fig ? fig.avatar : D.AVATARS[0])}
         <button type="button" class="btn ghost small" id="ob-retest">📖 ${fig ? 'MBTI 성경인물 테스트 다시 하기' : 'MBTI 성경인물 테스트 하러 가기'}</button></div>
       <label class="field">한 줄 소개 (선택)
-        <input class="input" type="text" id="ob-intro" maxlength="${MAX.intro}" placeholder="예: 고2, 찬양 좋아함 🎵" autocomplete="off"></label>
+        <input class="input" type="text" id="ob-intro" maxlength="${MAX.intro}" placeholder="예: 찬양 좋아함 🎵" autocomplete="off" value="${esc(ob.intro)}"></label>
       <button class="btn primary block" id="ob-start">⛪ 사랑하는교회 청소년 홈피 입장</button>
       <button class="btn ghost block small" id="ob-sample">샘플 데이터로 먼저 둘러보기</button>
       <p class="center tiny muted" style="margin:0">계속하면 <a href="#/privacy">개인정보 안내</a>에 동의하는 거야.</p>
@@ -1331,17 +1390,23 @@
       runMbtiTest($('#ob-mbti'), type => { obMbti = type; obStep = 'form'; render(); }, () => { obMbti = null; obStep = 'form'; render(); });
       return;
     }
+    meForm($('#ob-me'), ob.me);
+    $('#ob-nick').oninput = e => { ob.nick = e.target.value; };
+    $('#ob-intro').oninput = e => { ob.intro = e.target.value; };
     $('#ob-retest').onclick = () => { obStep = 'test'; render(); };
     let av = obMbti ? D.MBTI_FIGURES[obMbti].avatar : D.AVATARS[0];
     $$('#ob-avatar button').forEach(b => b.onclick = () => {
       av = b.dataset.av; $$('#ob-avatar button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     });
     $('#ob-start').onclick = () => {
+      const bad = meCheck(ob.me);
+      if (bad) { toast(bad); $('#ob-me').scrollIntoView({ block: 'center' }); const f = $('[data-me-n]'); if (ob.me.c && f) f.focus(); return; }
       const nick = clip($('#ob-nick').value.trim(), MAX.nick);
       if (!nick) { toast('닉네임을 적어 줘!'); $('#ob-nick').focus(); return; }
       if (!S.settings.planStart) S.settings.planStart = todayStr();
       S.profile = { nick, avatar: av, title: '사랑하는교회 청소년 홈피', intro: clip($('#ob-intro').value.trim(), MAX.intro), createdAt: new Date().toISOString() };
       if (obMbti) S.profile.mbti = obMbti;
+      meSave(ob.me);
       if (save()) { toast(`${nick}, 청소년 홈피에 온 걸 환영해! 🎉`); go(location.hash.startsWith('#/cheer') ? location.hash : '#/home'); }
     };
     $('#ob-sample').onclick = () => { loadSample(); go('#/home'); };
@@ -2433,6 +2498,7 @@
       <label class="field">한 줄 소개<input class="input" type="text" id="s-intro" maxlength="${MAX.intro}" value="${esc(p.intro || '')}"></label>
       <div class="field">내 성경인물 캐릭터${avatarPick('s-avatar', p.avatar)}</div>
       <div class="row"><span class="small">${p.mbti && D.MBTI_FIGURES[p.mbti] ? `📖 내 성경인물: <b>${esc(p.mbti)} · ${esc(D.MBTI_FIGURES[p.mbti].name)}</b>` : '📖 아직 성경인물 테스트를 안 했어'}</span><button type="button" class="btn small" id="s-mbti">${p.mbti ? '테스트 다시 하기' : '테스트 하기'}</button></div>
+      <div id="s-me"></div>
       <button class="btn primary" id="s-save-profile">저장</button>
 
       <h2 class="sec-title">화면</h2>
@@ -2474,9 +2540,13 @@
         if (save()) { toast(`${f.name} 타입! 캐릭터를 ${f.name}(으)로 바꿨어`); render(); }
       });
     });
+    const me = { c: '', n: '', ...(S.who || (S.att && { c: S.att.c, n: S.att.n })), none: S.whoSkip };
+    const known = !!(S.who || S.att || S.whoSkip);
+    if (!S.sample) meForm($('#s-me', main), me);
     $('#s-save-profile', main).onclick = () => {
       const nick = clip($('#s-nick', main).value.trim(), MAX.nick);
       if (!nick) { toast('닉네임은 비워 둘 수 없어'); return; }
+      if (!S.sample && (known || String(me.n).trim() || me.none)) { const m = meCheck(me); if (m) { toast(m); return; } meSave(me); }
       Object.assign(S.profile, { nick, avatar: av, intro: clip($('#s-intro', main).value.trim(), MAX.intro) });
       if (save()) { toast('저장했어!'); render(); }
     };
@@ -2606,13 +2676,13 @@
     return `<div class="stack small">
       <h2 class="sec-title">개인정보 안내</h2>
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글, 네가 참여를 누른 <b>🏆 랭킹</b>, <b>🙋 출석 체크</b>만 청소년부 서버에 저장돼.</div>
-      <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
+      <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 전도사님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자인 전도사님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
-      <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·말씀 장절(설교 나눔이면 설교 날짜도)과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 홈피 주소를 아는 사람이면 누구나, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 글 안에는 실명·학교·연락처를 쓰지 마.<br>• 글쓴이 이름: 선생님이 누가 쓴 글인지 알고 챙기려고 반과 이름을 함께 받아. 친구들에게는 닉네임만 보이고, 반과 이름은 관리자 키를 가진 담당 선생님만 볼 수 있어.<br>• 보관 기간: 글에 붙은 반과 이름은 90일 뒤 자동으로 지워지고, 글을 지우면 바로 같이 지워져. 이 휴대폰에도 반과 이름이 남아서 한 번만 적으면 돼.<br>• ‘이번 글은 이름 없이 올릴래’를 고르면 이름을 보내지 않아. 이 기능이 생기기 전에 올린 글에는 이름이 없어.</div>
+      <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·말씀 장절(설교 나눔이면 설교 날짜도)과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 홈피 주소를 아는 사람이면 누구나, <b>비밀글</b>은 관리자(전도사님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 글 안에는 실명·학교·연락처를 쓰지 마.<br>• 글쓴이 이름: 전도사님이 누가 쓴 글인지 알고 챙기려고 반과 이름을 함께 받아. 친구들에게는 닉네임만 보이고, 반과 이름은 관리자인 전도사님만 볼 수 있어.<br>• 보관 기간: 글에 붙은 반과 이름은 90일 뒤 자동으로 지워지고, 글을 지우면 바로 같이 지워져. 이 휴대폰에도 반과 이름이 남아서 한 번만 적으면 돼.<br>• ‘이번 글은 이름 없이 올릴래’를 고르면 이름을 보내지 않아. 이 기능이 생기기 전에 올린 글에는 이름이 없어.</div>
       <div><b>🎙️ 말씀읽기 녹음</b><br>읽은 기록과 목소리 녹음은 이 기기 브라우저 안에만 저장돼. 선생님도 볼 수 없어. ‘카톡으로 보내기’를 누르고 네가 직접 대화방을 골라야만 그 방으로 가고, 보낸 녹음은 그 방 사람들이 모두 들을 수 있어. 녹음은 말씀읽기의 ‘내 녹음’에서 하나씩 지울 수 있어.</div>
-      <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
+      <div><b>무엇을 저장해?</b><br>반과 이름, 닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
       <div><b>어디에 저장해?</b><br>나눔에 올린 글, 랭킹, 출석 체크를 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
-      <div><b>받지 않는 정보</b><br>생년월일, 전화번호, 이메일, 학교, 위치. 이름은 출석 체크를 누를 때와 은혜나눔·성경통독 글을 올릴 때만 받아. 출석 체크를 하지 않고 글을 이름 없이 올리면 닉네임만으로 쓸 수 있어.</div>
+      <div><b>받지 않는 정보</b><br>생년월일, 전화번호, 이메일, 학교, 위치. 반과 이름은 홈피를 만들 때 적지만 이 기기에만 저장돼. 출석 체크를 누를 때와 은혜나눔·성경통독 글을 올릴 때만 전도사님께 전해져. 출석 체크를 하지 않고 글을 이름 없이 올리면 서버에는 이름이 가지 않아.</div>
       <div><b>방명록 응원은?</b><br>응원 내용(친구 닉네임, 스티커, 정해진 문구)은 링크 주소의 # 뒷부분에만 담겨. 이 부분은 웹 서버로 전송되지 않아. 링크를 보내는 카카오톡·문자 같은 메신저에는 링크가 남을 수 있으니 닉네임만 써 줘.</div>
       <div><b>얼마나 보관해?</b><br>네가 지울 때까지. 일기 하나씩, 응원 하나씩 지울 수 있고, 설정 → '모든 기록 지우기'로 한 번에 지울 수 있어. 브라우저 데이터를 지워도 사라져.</div>
       <div><b>백업 파일</b><br>설정에서 저장하는 백업 파일에는 일기가 그대로 들어 있어. 안전한 곳에 두고 다른 사람에게 보내지 마.</div>
