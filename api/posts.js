@@ -5,14 +5,13 @@
  *
  * GET    /api/posts                       공개글 목록 (누구나)
  * GET    /api/posts?all=1   + x-admin-key  공개글 + 비밀글 (관리자)
- * POST   /api/posts         {code, nick, avatar, ref, text, vis, who?}  글 올리기 (입장 코드 필요)
+ * POST   /api/posts         {nick, avatar, ref, text, vis, who?}  글 올리기
  * DELETE /api/posts?id=...  + x-admin-key  글 지우기 (관리자)
  *
  * 글쓴이의 반과 이름(who: {c, n, agree})은 글(mh:posts)에 넣지 않고 mh:post:who:글id 에 따로 저장합니다. 90일 뒤 자동 삭제.
  * 관리자 목록(all=1)에만 붙여 보내고, 공개 목록과 글을 올린 뒤의 답에는 절대 넣지 않습니다.
  *
  * 관리자 키: 환경변수 ADMIN_KEY(10자 이상). 정하지 않으면 관리자 기능은 열리지 않습니다.
- * 입장 코드: 환경변수 ENTRY_CODE_HASH (없으면 js/church.js 와 같은 값)
  */
 const crypto = require('crypto');
 
@@ -22,7 +21,6 @@ const MAX = { nick: 12, text: 800, ref: 60, cls: 12, name: 12 };
 const WHO = 'mh:post:who:';
 const WHO_TTL = String(90 * 86400);
 const KEY_TRIES = 10; // 관리자 키를 이만큼 틀리면 그 주소는 10분 동안 막음 (api/attend.js 와 횟수를 같이 셈)
-const DEMO_ENTRY_HASH = 'ec75ebeecd5a0aee4f8786c3461cec2f6e69782bc3c386d0bdec8587ea044a66';
 const OLD_DEMO_HASH = 'b970286fc72a28bfcc74ca29d280e7cf63ac9056d8db8de292299e1224a1a1d7'; // 예전에 공개됐던 시연용 키. ADMIN_KEY로 정해도 받지 않습니다
 const ADMIN_KEY_MIN = 10;
 
@@ -52,10 +50,6 @@ function isAdmin(req) {
   const key = String(req.headers['x-admin-key'] || '');
   const want = adminKey();
   return !!key && !!want && safeEq(sha(key), sha(want));
-}
-function codeOk(code) {
-  const norm = String(code || '').trim().toUpperCase();
-  return !!norm && safeEq(sha('mukhompy:' + norm), process.env.ENTRY_CODE_HASH || DEMO_ENTRY_HASH);
 }
 const clip = (s, n) => Array.from(String(s || '').replace(/\r/g, '')).slice(0, n).join('').trim();
 
@@ -120,7 +114,6 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'POST') {
       const b = await readBody(req);
-      if (!codeOk(b.code)) return send(res, 403, { error: 'code', message: '입장 코드가 맞지 않아요.' });
       const text = clip(b.text, MAX.text);
       const nick = clip(b.nick, MAX.nick);
       if (!nick || (!text && b.kind !== 'read')) return send(res, 400, { error: 'empty', message: '닉네임과 글을 적어 주세요.' });

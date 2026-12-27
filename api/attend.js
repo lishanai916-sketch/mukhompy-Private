@@ -8,7 +8,7 @@
  * 명단이나 이름을 이 저장소(코드)에 적지 마세요. 저장소가 공개예요.
  *
  * GET  /api/attend                                   { open, classes: [반 이름] } (누구나)
- * POST /api/attend  {code, cls, name, read, agree}   오늘 왔어요 (입장 코드 필요)
+ * POST /api/attend  {cls, name, read, agree}   오늘 왔어요
  * GET  /api/attend?week=YYYY-MM-DD + x-admin-key     그 주(일~토) 출석과 명단 (관리자)
  * POST /api/attend  {roster: '반: 이름, 이름\n...'} + x-admin-key     명단 저장
  * POST /api/attend  {mark: {date, id, on}} + x-admin-key              선생님이 직접 표시하거나 지우기
@@ -25,7 +25,6 @@ const DAY_TTL = String(90 * 86400);
 const X_TTL = String(14 * 86400);
 const LIM = { cls: 12, name: 12, classes: 30, people: 300, unknown: 60, keyMin: 10 };
 const DEMO_ADMIN_KEY = 'TEACHER2026';
-const DEMO_ENTRY_HASH = 'ec75ebeecd5a0aee4f8786c3461cec2f6e69782bc3c386d0bdec8587ea044a66';
 
 function redisConf() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -47,10 +46,6 @@ function safeEq(a, b) {
 function adminKey() { // 제대로 정한 관리자 키만. 없거나 시연용이거나 짧으면 null
   const k = String(process.env.ADMIN_KEY || '');
   return k.length >= LIM.keyMin && k.toUpperCase() !== DEMO_ADMIN_KEY ? k : null;
-}
-function codeOk(code) {
-  const norm = String(code || '').trim().toUpperCase();
-  return !!norm && safeEq(sha('mukhompy:' + norm), process.env.ENTRY_CODE_HASH || DEMO_ENTRY_HASH);
 }
 const clip = (s, n) => Array.from(String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ')).slice(0, n).join('').trim();
 const nameKey = s => String(s).normalize('NFC').replace(/\s+/g, '').toLowerCase();
@@ -125,7 +120,6 @@ function findPerson(roster, cls, name) {
 }
 
 async function checkIn(req, res, b) {
-  if (!codeOk(b.code)) return send(res, 403, { error: 'code', message: '입장 코드가 맞지 않아요.' });
   // 교회 와이파이에서는 여러 명이 같은 주소를 쓰므로 넉넉하게
   if (await overLimit('in', req, 60, 60)) return send(res, 429, { error: 'rate', message: '잠깐 뒤에 다시 눌러 줘.' });
   const roster = await getRoster();

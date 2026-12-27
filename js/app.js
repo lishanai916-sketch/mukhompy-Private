@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.10.1';
+  const VERSION = '1.10.3';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -172,6 +172,7 @@
 
   /* ---------------- 테마 ---------------- */
   function applySettings() {
+    pickTheme();
     const r = document.documentElement;
     if (S.settings.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', S.settings.theme);
     if (S.settings.fs === 'm') r.removeAttribute('data-fs'); else r.setAttribute('data-fs', S.settings.fs);
@@ -180,9 +181,12 @@
     const tc = $('meta[name="theme-color"]'); if (tc && LOOK) tc.content = getComputedStyle(r).getPropertyValue('--sky-top').trim();
   }
   // 교회력 절기: js/church.js 의 season 한 줄로 자동/고정/끄기 (js/seasons.js)
-  const SEASON = window.MH_SEASONS ? window.MH_SEASONS.current(new URLSearchParams(location.search).get('season') || (window.MH_CHURCH || {}).season || 'auto') : null;
-  // 새해 테마: js/church.js 의 newYear (절기를 주소로 고정해 볼 때는 쉬어요)
-  const LOOK = window.MH_SEASONS && !new URLSearchParams(location.search).get('season') ? window.MH_SEASONS.newYear((window.MH_CHURCH || {}).newYear, new URLSearchParams(location.search).get('look')) : null;
+  let SEASON = null, LOOK = null;
+  function pickTheme() { // 화면을 그릴 때마다 날짜를 다시 봐요 (앱을 켜 둔 채 새해가 되어도 바뀌게)
+    SEASON = window.MH_SEASONS ? window.MH_SEASONS.current(new URLSearchParams(location.search).get('season') || (window.MH_CHURCH || {}).season || 'auto') : null;
+    // 새해 테마: js/church.js 의 newYear (절기를 주소로 고정해 볼 때는 쉬어요)
+    LOOK = window.MH_SEASONS && !new URLSearchParams(location.search).get('season') ? window.MH_SEASONS.newYear((window.MH_CHURCH || {}).newYear, new URLSearchParams(location.search).get('look')) : null;
+  }
   function xmasDday() {
     const now = new Date(); const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.round((new Date(now.getFullYear(), 11, 25) - t) / 86400000);
@@ -389,11 +393,7 @@
     // 친구가 방문한 화면은 잠금·프로필과 무관하게 열림
     if (r.name === 'visit') { app.innerHTML = frameOnly(viewVisit(r.params)); mountVisit(r.params); return; }
     if (!unlocked) { app.innerHTML = viewLock(); mountLock(); return; }
-    if (r.name === 'join' || (!S.joined && !['help', 'privacy'].includes(r.name))) {
-      if (S.joined && r.name === 'join') { go('#/home'); return; }
-      if (r.name === 'cheer') pendingHash = location.hash;
-      app.innerHTML = frameOnly(viewJoin(r.name === 'join' ? r.params : null)); mountJoin(r.name === 'join' ? r.params : null); return;
-    }
+    if (r.name === 'join') { location.replace('#/home'); return; } // 예전에 나눠 준 입장 QR·링크도 바로 홈으로
     if (r.name === 'cheer') { app.innerHTML = frameOnly(viewCheer(r.params)); mountCheer(r.params); return; }
     if (r.name === 'help' && !S.profile) { app.innerHTML = frameOnly(`<h2 class="sec-title">도움이 필요할 때</h2>${helpHtml()}<p class="center"><a class="btn" href="#/home">돌아가기</a></p>`); return; }
     if (r.name === 'privacy' && !S.profile) { app.innerHTML = frameOnly(viewPrivacy() + '<p class="center"><a class="btn" href="#/home">돌아가기</a></p>'); return; }
@@ -969,20 +969,6 @@
       box.innerHTML = posts.length ? posts.map(p => postHtml(p, { mine: myIds.has(p.id) })).join('') : `<p class="small muted center">${sm ? '아직 다른 글이 없어.' : '아직 올라온 글이 없어. 첫 번째로 올려 볼래? 🌱'}</p>`;
     };
     load();
-    const askCode = () => new Promise(resolve => {
-      let done = false;
-      modal('입장 코드 확인', `<p class="small" style="margin:0">청소년부 친구만 글을 올릴 수 있게 입장 코드를 한 번만 확인할게.</p>
-        <div class="link-box"><input class="input" type="text" id="ac-code" autocomplete="off" autocapitalize="characters" placeholder="입장 코드"><button class="btn primary small" id="ac-ok">확인</button></div>`,
-      (body, close) => {
-        $('#ac-ok', body).onclick = async () => {
-          const c = $('#ac-code', body).value;
-          if (!(await checkCode(c))) { toast('코드가 맞지 않아'); return; }
-          done = true; S.joined = Object.assign({}, S.joined, { code: c.trim().toUpperCase() }); save(); close(); resolve(true);
-        };
-        const obs = new MutationObserver(() => { if (!$('#modal-root').children.length) { obs.disconnect(); if (!done) resolve(false); } });
-        obs.observe($('#modal-root'), { childList: true });
-      });
-    });
     $('#sh-post', main).onclick = async () => {
       const text = ta.value.trim();
       let read = null;
@@ -994,15 +980,13 @@
       } else if (!text) { toast('나눌 내용을 적어 줘'); ta.focus(); return; }
       if (S.sample) { toast('샘플 둘러보기 중에는 올릴 수 없어. 샘플을 지우고 시작해 줘.'); return; }
       const tw = takeWho(whoBox); if (tw.stop) { toast(tw.stop); whoBox.scrollIntoView({ block: 'center' }); return; }
-      if (!(S.joined && S.joined.code) && !(await askCode())) return;
       const btn = $('#sh-post', main); btn.disabled = true; btn.textContent = '올리는 중…';
       const p = S.profile;
       const res = await api('POST', '/api/posts', read
-        ? { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, kind: 'read', read, ref: readLabel(read), text, vis, who: tw.who }
-        : { code: S.joined.code, nick: p.nick, avatar: p.avatar, mbti: p.mbti, ref: sm ? sm.passage : planFor(from && e ? e.date : todayStr()).ref, sermon: sm ? sm.date : undefined, text, vis, who: tw.who });
+        ? { nick: p.nick, avatar: p.avatar, mbti: p.mbti, kind: 'read', read, ref: readLabel(read), text, vis, who: tw.who }
+        : { nick: p.nick, avatar: p.avatar, mbti: p.mbti, ref: sm ? sm.passage : planFor(from && e ? e.date : todayStr()).ref, sermon: sm ? sm.date : undefined, text, vis, who: tw.who });
       btn.disabled = false; btn.textContent = '올리기';
       if (!res.ok) {
-        if (res.data.error === 'code') { S.joined.code = null; save(); }
         toast(res.data.message || '올리지 못했어. 잠시 뒤에 다시 해 줘.'); return;
       }
       S.myPosts.unshift(res.data.post); S.myPosts = S.myPosts.slice(0, 100); myIds.add(res.data.post.id); save();
@@ -1064,10 +1048,10 @@
   }
   async function sendAttend(box, c, n, read, btn) {
     btn.disabled = true;
-    const r = await api('POST', '/api/attend', { code: S.joined && S.joined.code, cls: c, name: n, read, agree: true });
+    const r = await api('POST', '/api/attend', { cls: c, name: n, read, agree: true });
     if (!r.ok) {
       btn.disabled = false;
-      toast(r.data.error === 'code' ? '입장 코드가 바뀌었어. 선생님께 새 코드를 받아 다시 들어와 줘' : r.data.message || '출석을 보내지 못했어. 다시 눌러 줘');
+      toast(r.data.message || '출석을 보내지 못했어. 다시 눌러 줘');
       return;
     }
     const d = attDone();
@@ -1966,11 +1950,11 @@
   let rankRange = 'day'; let rankData = null; let lastRankSync = 0;
   function rankOn() { return !!(S.rank && S.rank.on && S.rank.pid); }
   async function syncRank(force) {
-    if (!rankOn() || S.sample || !(S.joined && S.joined.code)) return;
+    if (!rankOn() || S.sample) return;
     if (!force && Date.now() - lastRankSync < 55 * 1000) return;
     lastRankSync = Date.now();
     const p = S.profile;
-    await api('POST', '/api/rank', { code: S.joined.code, pid: S.rank.pid, nick: p.nick, avatar: p.avatar, date: todayStr(), sec: kTodaySec(), live: !!(S.timer && S.timer.startedAt) });
+    await api('POST', '/api/rank', { pid: S.rank.pid, nick: p.nick, avatar: p.avatar, date: todayStr(), sec: kTodaySec(), live: !!(S.timer && S.timer.startedAt) });
     if (force && document.getElementById('k-rank')) loadRank();
   }
   function rankRowHtml(x, i) {
@@ -2001,12 +1985,11 @@
     $$('[data-rank]', box).forEach(b => b.onclick = async () => {
       if (S.sample) { toast('샘플 둘러보기 중에는 참여할 수 없어.'); return; }
       if (b.dataset.rank === 'join') {
-        if (!(S.joined && S.joined.code) && !(await askCode())) return;
         S.rank = { on: true, pid: (S.rank && S.rank.pid) || (uid() + uid()).replace(/[^a-z0-9]/g, '').slice(0, 16) }; save();
         await syncRank(true); toast('랭킹에 참여했어! 🏆');
       } else {
         const pid = S.rank.pid; S.rank = { on: false, pid }; save();
-        if (S.joined && S.joined.code) await api('POST', '/api/rank', { code: S.joined.code, pid, leave: true, date: todayStr() });
+        await api('POST', '/api/rank', { pid, leave: true, date: todayStr() });
         toast('랭킹에서 빠졌어. 기록은 이 기기에만 남아.');
       }
       loadRank();
@@ -2168,61 +2151,25 @@
   }
 
 
-  /* ---------------- 입장 코드 · QR ---------------- */
+  /* ---------------- 홈피 QR ---------------- */
   const C = window.MH_CHURCH || { teachers: [], events: [], praise: [] };
-  async function checkCode(code) {
-    const h = await hashPin(String(code || '').trim().toUpperCase(), 'mukhompy').catch(() => '');
-    // hashPin은 salt + ':' + pin 형식이라 'mukhompy:CODE'가 됨
-    return !!C.entryCodeHash && h === C.entryCodeHash;
-  }
-  function joinUrl(code) { return `${baseUrl()}#/join?c=${encodeURIComponent(String(code).trim().toUpperCase())}`; }
   function qrSvg(text, cell) {
     try {
       const q = window.qrcode(0, 'M'); q.addData(text); q.make();
       return q.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: true });
     } catch (e) { return '<p class="small">QR을 만들 수 없어요.</p>'; }
   }
-  function viewJoin(params) {
-    const pre = params && params.get('c') ? esc(params.get('c')) : '';
-    return `<div class="stack">
-      <div class="center"><div style="font-size:52px" class="bob" aria-hidden="true">⛪</div>
-        <h1 style="margin:4px 0;font-size:1.3rem">사랑하는교회 청소년 홈피</h1>
-        <p class="muted small" style="margin:0">우리 공동체 친구들만 들어오는 곳이야.<br>교회에 붙은 <b>QR을 찍거나</b>, 선생님께 받은 <b>입장 코드</b>를 넣어 줘.</p></div>
-      <label class="field">입장 코드<input class="input" type="text" id="j-code" value="${pre}" autocomplete="off" autocapitalize="characters" placeholder="예: ABCD2026"></label>
-      <button class="btn primary block" id="j-go">⛪ 청소년 홈피 입장</button>
-      ${C.demoCodeHint ? `<p class="tiny muted center" style="margin:0">${esc(C.demoCodeHint)}</p>` : ''}
-    </div>`;
-  }
-  function mountJoin(params) {
-    const go2 = async () => {
-      const code = $('#j-code').value;
-      if (!code.trim()) { toast('입장 코드를 넣어 줘'); return; }
-      if (await checkCode(code)) {
-        S.joined = { at: new Date().toISOString(), code: String(code).trim().toUpperCase() }; save(); toast('환영해! 🙌');
-        const to = pendingHash || '#/home'; pendingHash = null; location.hash = to;
-      } else { toast('코드가 맞지 않아. 선생님께 다시 확인해 줘.'); }
-    };
-    $('#j-go').onclick = go2;
-    $('#j-code').onkeydown = e => { if (e.key === 'Enter') go2(); };
-    if (params && params.get('c')) go2();
-  }
   function teacherQrModal() {
-    modal('입장 QR 만들기 (선생님용)', `<p class="small" style="margin:0">입장 코드를 넣으면 학생들이 찍고 바로 들어올 수 있는 QR이 만들어져요. 화면에 띄우거나 인쇄해 교회에 붙여 주세요.</p>
-      <div class="link-box"><input class="input" type="text" id="tq-code" placeholder="입장 코드" autocomplete="off"><button class="btn primary small" id="tq-go">만들기</button></div>
-      <div id="tq-out"></div>`, body => {
-      $('#tq-go', body).onclick = async () => {
-        const code = $('#tq-code', body).value;
-        if (!(await checkCode(code))) { toast('등록된 입장 코드와 달라요'); return; }
-        const url = joinUrl(code);
-        $('#tq-out', body).innerHTML = `<div class="qr-print stack center">
-          <b>사랑하는교회 청소년 홈피</b>
-          <div class="qr-box">${qrSvg(url, 6)}</div>
-          <span class="small">휴대폰 카메라로 찍고 입장하세요</span>
-          <span class="tiny muted" style="word-break:break-all">${esc(url)}</span>
-          <div class="row" style="justify-content:center"><button class="btn small" id="tq-copy">링크 복사</button><button class="btn small primary" id="tq-print">🖨️ 인쇄</button></div></div>`;
-        $('#tq-copy', body).onclick = () => copyText(url);
-        $('#tq-print', body).onclick = () => window.print();
-      };
+    const url = `${baseUrl()}#/home`;
+    modal('홈피 QR (선생님용)', `<p class="small" style="margin:0">학생들이 찍으면 홈피가 바로 열리는 QR이에요. 화면에 띄우거나 인쇄해 교회에 붙여 주세요.</p>
+      <div class="qr-print stack center">
+        <b>사랑하는교회 청소년 홈피</b>
+        <div class="qr-box">${qrSvg(url, 6)}</div>
+        <span class="small">휴대폰 카메라로 찍고 들어오세요</span>
+        <span class="tiny muted" style="word-break:break-all">${esc(url)}</span>
+        <div class="row" style="justify-content:center"><button class="btn small" id="tq-copy">링크 복사</button><button class="btn small primary" id="tq-print">🖨️ 인쇄</button></div></div>`, body => {
+      $('#tq-copy', body).onclick = () => copyText(url);
+      $('#tq-print', body).onclick = () => window.print();
     });
   }
 
@@ -2316,7 +2263,6 @@
     if (b.dataset.bgm === 'min') bgmMin = !bgmMin;
     renderBgm(); syncBgmPills();
   });
-  let pendingHash = null;
   let praiseWeek = null, praiseSong = 0, praisePlaying = false;
   let calMonth2 = null;
   function eventDates(ev) {
@@ -2507,7 +2453,7 @@
       <button class="btn danger" id="s-wipe">🗑️ 모든 기록 지우기</button>
 
       <h2 class="sec-title">선생님용</h2>
-      <div class="row"><button class="btn" id="s-teacher-qr">🔳 입장 QR 만들기</button><a class="btn" href="#/admin">🔑 관리자: 출석·나눔 글 보기</a></div>
+      <div class="row"><button class="btn" id="s-teacher-qr">🔳 홈피 QR 만들기</button><a class="btn" href="#/admin">🔑 관리자: 출석·나눔 글 보기</a></div>
 
       <h2 class="sec-title">홈 화면에 추가</h2>
       <p class="small" style="margin:0">아이폰: Safari 공유 버튼 → '홈 화면에 추가'<br>안드로이드: Chrome 메뉴(⋮) → '홈 화면에 추가' 또는 '앱 설치'<br><span class="tiny muted">앱처럼 열리고, 인터넷이 없어도 쓸 수 있어.</span></p>
@@ -2662,7 +2608,7 @@
       <div class="card sky"><b>한 줄 요약:</b> 묵상 일기·타이머·예수동행 일기는 지금 쓰는 이 기기의 브라우저 안에만 저장돼. 네가 <b>📝 나눔</b>에 직접 올린 글, 네가 참여를 누른 <b>🏆 랭킹</b>, <b>🙋 출석 체크</b>만 청소년부 서버에 저장돼.</div>
       <div><b>🙋 출석 체크</b><br>‘오늘 왔어요’를 누른 사람만 해당돼. 선생님이 누가 왔는지 확인하고 챙기려고 써.<br>• 저장하는 것: 반, 이름, 온 날짜와 시각, ‘성경도 읽었어요’ 표시<br>• 볼 수 있는 사람: 관리자 키를 가진 담당 선생님만. 친구들에게는 보이지 않아.<br>• 보관 기간: 출석 기록은 90일, 명단에 없는 이름은 14일 뒤 자동으로 지워져. 선생님이 넣은 명단은 청소년부를 떠나면 지우고, 400일 동안 고치지 않으면 자동으로 지워져.<br>• 저장하는 곳: 나눔 게시판과 같은 서버(Vercel·Upstash). 이 휴대폰에도 반과 이름이 남아서 다음부터 한 번만 누르면 돼.<br>• 안 해도 괜찮아. 출석 체크를 하지 않아도 홈피는 모두 쓸 수 있어. 보고 싶거나 고치거나 지우고 싶으면 너나 보호자가 선생님께 말하면 돼.</div>
       <div><b>🏆 카이로스 랭킹</b><br>‘랭킹 참여하기’를 누른 사람만 닉네임·캐릭터·날짜별 머문 시간·지금 머무는 중인지가 청소년부 서버에 올라가. 일기 내용은 올라가지 않아. 기록은 40일 뒤 자동으로 지워지고, ‘랭킹에서 빠지기’를 누르면 최근 기록이 바로 지워져.</div>
-      <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·말씀 장절(설교 나눔이면 설교 날짜도)과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 입장한 청소년부 친구들 모두가, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 글 안에는 실명·학교·연락처를 쓰지 마.<br>• 글쓴이 이름: 선생님이 누가 쓴 글인지 알고 챙기려고 반과 이름을 함께 받아. 친구들에게는 닉네임만 보이고, 반과 이름은 관리자 키를 가진 담당 선생님만 볼 수 있어.<br>• 보관 기간: 글에 붙은 반과 이름은 90일 뒤 자동으로 지워지고, 글을 지우면 바로 같이 지워져. 이 휴대폰에도 반과 이름이 남아서 한 번만 적으면 돼.<br>• ‘이번 글은 이름 없이 올릴래’를 고르면 이름을 보내지 않아. 이 기능이 생기기 전에 올린 글에는 이름이 없어.</div>
+      <div><b>📝 묵상 나눔 게시판</b><br>올리기를 누른 글만 닉네임·캐릭터·MBTI 성경인물 유형·말씀 장절(설교 나눔이면 설교 날짜도)과 함께 청소년부 게시판 서버(Vercel·Upstash)에 저장돼. <b>공개글</b>은 홈피 주소를 아는 사람이면 누구나, <b>비밀글</b>은 관리자(담당 선생님)만 볼 수 있어. 지우고 싶으면 선생님께 말해 줘. 관리자가 지울 수 있어. 글 안에는 실명·학교·연락처를 쓰지 마.<br>• 글쓴이 이름: 선생님이 누가 쓴 글인지 알고 챙기려고 반과 이름을 함께 받아. 친구들에게는 닉네임만 보이고, 반과 이름은 관리자 키를 가진 담당 선생님만 볼 수 있어.<br>• 보관 기간: 글에 붙은 반과 이름은 90일 뒤 자동으로 지워지고, 글을 지우면 바로 같이 지워져. 이 휴대폰에도 반과 이름이 남아서 한 번만 적으면 돼.<br>• ‘이번 글은 이름 없이 올릴래’를 고르면 이름을 보내지 않아. 이 기능이 생기기 전에 올린 글에는 이름이 없어.</div>
       <div><b>🎙️ 말씀읽기 녹음</b><br>읽은 기록과 목소리 녹음은 이 기기 브라우저 안에만 저장돼. 선생님도 볼 수 없어. ‘카톡으로 보내기’를 누르고 네가 직접 대화방을 골라야만 그 방으로 가고, 보낸 녹음은 그 방 사람들이 모두 들을 수 있어. 녹음은 말씀읽기의 ‘내 녹음’에서 하나씩 지울 수 있어.</div>
       <div><b>무엇을 저장해?</b><br>닉네임, 성경인물 캐릭터·MBTI 유형, 한 줄 소개, QT 묵상 일기(기분, 고민 태그, 질문 답, 적용 다짐, 기도), 카이로스 타이머 기록(날짜별 머문 시간), 예수동행 일기(동행 점검, 순간 기록, 감사·고백·내일 다짐), 받은 응원, 화면 설정, 잠금 비밀번호의 해시값.</div>
       <div><b>어디에 저장해?</b><br>나눔에 올린 글, 랭킹, 출석 체크를 빼면 모두 이 기기 브라우저의 로컬 저장소(localStorage)에만. 일기는 교회, 선생님 누구도 볼 수 없어. 회원가입, 로그인, 분석 도구, 광고가 없어.</div>
@@ -2674,7 +2620,6 @@
       <div><b>외부 링크</b><br>말씀 링크를 누르면 YouVersion(bible.com) 성경 앱이나 웹사이트로 이동해. 그 사이트의 정책은 그쪽을 따라.</div>
       <div><b>찬양 플레이어</b><br>찬양은 ▶를 눌렀을 때만 유튜브 플레이어(youtube-nocookie.com)를 불러와. 누르기 전에는 유튜브로 아무것도 전송되지 않아.</div>
       <div><b>선생님께 비밀글</b><br>비밀글은 이 기기에만 저장돼. '문자로 보내기'를 누르면 네 폰의 문자앱이 열리고, 네가 직접 전송 버튼을 눌러야 선생님께 가. 앱이 몰래 보내는 일은 없어.</div>
-      <div><b>입장 코드</b><br>입장 코드는 교회 공동체용 앱임을 확인하는 데만 쓰고, 코드를 넣었다는 표시만 이 기기에 남겨. 입장 코드는 가벼운 문일 뿐 보안 잠금이 아니야.</div>
       <div><b>선생님 연락처</b><br>앱에 적힌 선생님 이름·전화번호는 앱 파일에 공개로 들어 있어서 링크만 있으면 누구나 볼 수 있어. 그래서 본인 동의를 받은 번호나 교회 업무용 번호만 넣고, 학기마다 새로 확인해.</div>
       <p class="tiny muted">교회 데이터는 쌓아 두는 것이 아니라 잠시 맡았다가 흘려보내는 것이라는 마음으로 만들었어요. 문의: 사랑하는교회 청소년부 담당 교역자</p>
     </div>`;
