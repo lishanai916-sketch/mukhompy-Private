@@ -209,12 +209,12 @@ function paint() {
 document.addEventListener('input', e => { const el = e.target.closest?.('[data-rec]'); if (el && el === box()) audio.currentTime = +e.target.value; });
 
 /* 본문 */
-const cache = {};
+const cache = {}; let locked = false;
 const bible = fetch('/api/bible', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(x => { if (x.ready) Object.assign(TEXTS.sae, { name: x.name, credit: x.credit, dir: 'api' }); }).catch(() => {});
-const entry = () => { try { return (HOMPY.joined || {}).code || ls.get('code', ''); } catch { return ''; } }; // 묵상홈피에 들어올 때 쓴 입장 코드
+{ const k = new URLSearchParams(location.search).get('k'); if (k) ls.set('key', k); } // 반 링크에 붙은 열쇠. 새번역 본문은 이 열쇠가 있는 기기에만 온다
 async function saeBook(b) {
-  const r = await fetch('/api/bible?b=' + b, { cache: 'no-store', headers: { 'x-entry-code': encodeURIComponent(ls.get('code', '') || entry()) } });
-  if (r.status === 403) throw 'code'; if (!r.ok) throw r.status; return (await r.json()).rows;
+  const r = await fetch('/api/bible?b=' + b, { cache: 'no-store', headers: { 'x-read-key': encodeURIComponent(ls.get('key', '')) } });
+  if (r.status === 403) throw 'key'; if (!r.ok) throw r.status; return (await r.json()).rows;
 }
 async function book(b) {
   const dir = TEXTS[text()].dir, id = dir + b;
@@ -256,7 +256,7 @@ async function load(b, c) {
   if (cur() === 'msg' && !listen) { shown = []; return drawMsg(); }
   let rows, why; try { rows = await book(b); } catch (e) { rows = null; why = e; }
   if (!R || pos.b !== b || pos.c !== c) return;
-  if (!rows && why === 'code') { shown = []; return drawCode(); }
+  if (!rows && why === 'key') { TEXTS.sae.dir = ''; locked = true; return load(b, c); } // 열쇠가 없는 기기에는 개역한글을 보여 준다
   if (!rows) { $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1><p>본문을 불러오지 못했어요.</p><button class="btn primary" data-a="reload" style="margin-top:14px">다시 시도</button>`; return; }
   if (cur() !== 'msg') book(next(b, c)?.b || b).catch(() => {});
   drawText(rows.filter(r => r[0] === c));
@@ -270,7 +270,7 @@ function drawText(rows) {
   if (cur() === 'msg' && !listen) return drawMsg();
   shown = rows; const { b, c } = pos, sv = new Set(Store.list('ver').filter(x => x.b === b && x.c === c).map(x => x.v)), p = prev(b, c), x = listen && Store.list('rec').find(r => r.id === listen);
   $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1>${x ? '' : verSeg()}${x ? recItem(x).replace(/<div class="row">.*$/s, `<div class="row"><button class="btn small" data-a="speed">${rate}배속</button></div></div>`) : ''}` + rows.map(([, v, t, e, h, n]) => `${h ? `<h3>${esc(h)}</h3>` : ''}<div class="v${sv.has(v) ? ' saved' : ''}" role="button" tabindex="0" data-a="verse" data-v="${v}"><sup>${v}${e ? '-' + e : ''}</sup><span>${vtext(t)}${n ? `<small>${esc(n)}</small>` : ''}</span></div>`).join('')
-    + `<div id="rEnd"></div>`;
+    + `${locked && !x ? '<p class="card yellow small" style="margin-top:14px">새번역은 반 카톡방에서 받은 링크로 한 번 열면 나와요.</p>' : ''}<div id="rEnd"></div>`;
   drawEnd();
 }
 const verSeg = () => { const l = verList(); return l.length < 2 ? '' : `<div class="chips" style="margin-bottom:14px">${l.map(k => `<button class="chip" data-a="ver" data-k="${k}" aria-pressed="${k === cur()}">${TEXTS[k].name}</button>`).join('')}</div>`; };
@@ -299,12 +299,6 @@ function drawMsg() {
 function drawSae() {
   const { b, c } = pos;
   $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1>${verSeg()}<div class="card yellow stack"><b>새번역 성경을 펴고 읽어 주세요</b><p class="small">갖고 있는 새번역 성경책을 보며 읽으면 시간과 녹음이 함께 남아요.</p><a class="btn primary sae" href="${yvUrl(b, c)}" target="_blank" rel="noopener">유버전에서 새번역 ${ref(b, c)} 보기</a><p class="tiny muted">유버전 앱이 있으면 앱으로, 없으면 웹으로 열려요. 녹음하기를 먼저 누르고 다녀오세요. 읽는 동안 시간은 계속 재요. 녹음은 휴대폰에 따라 멈출 수 있어요.</p><a class="small sae" href="${saeUrl(b, c)}" target="_blank" rel="noopener">대한성서공회에서 보기</a></div><div id="rEnd"></div>`;
-  drawEnd();
-}
-function drawCode() { // 새번역 본문은 입장 코드를 아는 사람에게만
-  const { b, c } = pos;
-  $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1><form class="card yellow stack" id="codeF"><b>입장 코드를 한 번만 적어 주세요</b><p class="small">묵상홈피에 들어올 때 쓰는 청소년부 코드예요. 이 기기에 기억해 둘게요.</p><input class="input" type="text" id="code" autocomplete="off" autocapitalize="characters" maxlength="40" aria-label="입장 코드"><button class="btn primary block">본문 보기</button><p class="small" id="codeMsg" role="status">${ls.get('code', '') ? '코드가 맞지 않아요. 다시 적어 주세요.' : ''}</p></form><p class="small" style="margin-top:12px">코드를 모르면 <a class="sae" href="${yvUrl(b, c)}" target="_blank" rel="noopener">유버전에서 새번역 보기</a></p><div id="rEnd"></div>`;
-  $('codeF').onsubmit = e => { e.preventDefault(); const v = $('code').value.trim(); if (!v) return; ls.set('code', v); load(b, c); };
   drawEnd();
 }
 function drawEnd() {
