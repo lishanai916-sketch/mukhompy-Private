@@ -209,11 +209,12 @@ function paint() {
 document.addEventListener('input', e => { const el = e.target.closest?.('[data-rec]'); if (el && el === box()) audio.currentTime = +e.target.value; });
 
 /* 본문 */
-const cache = {};
+const cache = {}; let locked = false;
 const bible = fetch('/api/bible', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(x => { if (x.ready) Object.assign(TEXTS.sae, { name: x.name, credit: x.credit, dir: 'api' }); }).catch(() => {});
+{ const k = new URLSearchParams(location.search).get('k'); if (k) ls.set('key', k); } // 반 링크에 붙은 열쇠. 새번역 본문은 이 열쇠가 있는 기기에만 온다
 async function saeBook(b) {
-  const r = await fetch('/api/bible?b=' + b, { cache: 'no-store' });
-  if (!r.ok) throw r.status; return (await r.json()).rows;
+  const r = await fetch('/api/bible?b=' + b, { cache: 'no-store', headers: { 'x-read-key': encodeURIComponent(ls.get('key', '')) } });
+  if (r.status === 403) throw 'key'; if (!r.ok) throw r.status; return (await r.json()).rows;
 }
 async function book(b) {
   const dir = TEXTS[text()].dir, id = dir + b;
@@ -253,8 +254,9 @@ async function load(b, c) {
   $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1><p class="small muted">본문을 불러오는 중이에요.</p>`;
   layout();
   if (cur() === 'msg' && !listen) { shown = []; return drawMsg(); }
-  let rows; try { rows = await book(b); } catch { rows = null; }
+  let rows, why; try { rows = await book(b); } catch (e) { rows = null; why = e; }
   if (!R || pos.b !== b || pos.c !== c) return;
+  if (!rows && why === 'key') { TEXTS.sae.dir = ''; locked = true; return load(b, c); } // 열쇠가 없는 기기에는 개역한글을 보여 준다
   if (!rows) { $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1><p>본문을 불러오지 못했어요.</p><button class="btn primary" data-a="reload" style="margin-top:14px">다시 시도</button>`; return; }
   if (cur() !== 'msg') book(next(b, c)?.b || b).catch(() => {});
   drawText(rows.filter(r => r[0] === c));
@@ -268,7 +270,7 @@ function drawText(rows) {
   if (cur() === 'msg' && !listen) return drawMsg();
   shown = rows; const { b, c } = pos, sv = new Set(Store.list('ver').filter(x => x.b === b && x.c === c).map(x => x.v)), p = prev(b, c), x = listen && Store.list('rec').find(r => r.id === listen);
   $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1>${x ? '' : verSeg()}${x ? recItem(x).replace(/<div class="row">.*$/s, `<div class="row"><button class="btn small" data-a="speed">${rate}배속</button></div></div>`) : ''}` + rows.map(([, v, t, e, h, n]) => `${h ? `<h3>${esc(h)}</h3>` : ''}<div class="v${sv.has(v) ? ' saved' : ''}" role="button" tabindex="0" data-a="verse" data-v="${v}"><sup>${v}${e ? '-' + e : ''}</sup><span>${vtext(t)}${n ? `<small>${esc(n)}</small>` : ''}</span></div>`).join('')
-    + `<div id="rEnd"></div>`;
+    + `${locked && !x ? '<p class="card yellow small" style="margin-top:14px">새번역은 반 카톡방에서 받은 링크로 한 번 열면 나와요.</p>' : ''}<div id="rEnd"></div>`;
   drawEnd();
 }
 const verSeg = () => { const l = verList(); return l.length < 2 ? '' : `<div class="chips" style="margin-bottom:14px">${l.map(k => `<button class="chip" data-a="ver" data-k="${k}" aria-pressed="${k === cur()}">${TEXTS[k].name}</button>`).join('')}</div>`; };
