@@ -433,7 +433,7 @@ const SKINS = [ // 미니홈피 화면처럼: 바깥 풍경, 틀, 종이
   ['해돋이', { sky: '#4b3f8f', bg: '#fdeee6', frame: '#f3a88c', dark: '#5a3f86', tab: '#4b3f8f', paper: '#ffffff', ink: '#33264d', dim: '#75688c', scene: 'sunrise' }],
   ['밤', { sky: '#0e1930', bg: '#142136', frame: '#2f5282', dark: '#0a1424', tab: '#35639c', paper: '#18243a', ink: '#e8f1fb', dim: '#a3b4c9', scene: 'snow-dark' }]];
 let card = null;
-const pic = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const pic = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => window.MH_PICS ? MH_PICS.bitmap(src).then(ok, () => ok(null)) : ok(null); i.src = src; });
 async function drawCard() {
   const { x, skin } = card, W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), k = SKINS[skin][1], F = "'Galmuri11','Apple SD Gothic Neo',sans-serif", at = vref(x.b, x.c, x.v, x.e);
@@ -456,6 +456,8 @@ async function showCard(x, skin = 0) {
   card = { x, skin }; const my = card, b = await drawCard(); if (card !== my) return;
   my.blob = b; if (my.url) URL.revokeObjectURL(my.url); my.url = URL.createObjectURL(b);
   sheet(`<h2>말씀 카드</h2><img src="${my.url}" alt="${esc(vref(x.b, x.c, x.v, x.e))} 카드"><div class="chips">${SKINS.map((s, i) => `<button class="chip" data-a="skin" data-i="${i}" aria-pressed="${i === skin}">${s[0]}</button>`).join('')}</div>${downloads ? '<button class="btn primary block big" data-a="saveCard">이미지 저장</button>' : '<p>이미지를 길게 누르면 저장할 수 있어요.</p>'}`);
+  const im = $('sheet').querySelector('img'); // <img>가 막힌 기기에서는 캔버스로 보여 준다
+  if (im) im.onerror = () => createImageBitmap(b).then(bm => { const cv = MH_PICS.canvasOf(bm, 'card-cv'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', im.alt); im.replaceWith(cv); }).catch(() => {});
 }
 async function save(filename, data) {
   try { await downloads.save({ filename, data }); toast('저장했어요.'); }

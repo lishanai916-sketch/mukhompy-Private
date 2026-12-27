@@ -538,7 +538,10 @@ textarea.lined {
 :root[data-lit="sunrise"][data-theme="dark"] .topbar { color: #fff; }
 @media (prefers-color-scheme: dark) { :root[data-lit="sunrise"]:not([data-theme="light"]) .topbar { color: #fff; } }
 @media (min-width: 760px) { :root[data-season="newyear"] .desk { padding-top: 96px; } }
-@media print { :root[data-season="newyear"] .desk::before { display: none; } }
+/* 배경 그림이 막힌 기기용 풍경 (js/pics.js) */
+.scene-svg { position: absolute; z-index: 0; top: 0; left: 0; right: 0; height: 132px; overflow: hidden; pointer-events: none; }
+.scene-svg svg { position: absolute; top: 0; left: 50%; width: 1440px; height: 132px; margin-left: -720px; }
+@media print { :root[data-season="newyear"] .desk::before, .scene-svg { display: none; } }
 /* 대림절·성탄: 눈 내리는 배경 (움직임 줄이기 설정이면 멈춤) */
 :root[data-season="advent"] body::before, :root[data-season="christmas"] body::before, :root[data-lit="snow"] body::before {
   content: ''; position: fixed; inset: -200px 0 0 0; pointer-events: none; z-index: 0; opacity: .7;

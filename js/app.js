@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.10.0';
+  const VERSION = '1.10.1';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -96,7 +96,7 @@
     const b = e.target.closest && e.target.closest('[data-cs]'); if (!b) return;
     S.settings.charStyle = b.dataset.cs; save();
     $$('[data-cs]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.cs === S.settings.charStyle)));
-    $$('img.char-img[data-k]').forEach(im => { im.src = charSrc(im.dataset.k); });
+    $$('.char-img[data-k]').forEach(im => { if (im.tagName === 'IMG') im.src = charSrc(im.dataset.k); else im.outerHTML = charImg(im.dataset.k, +im.dataset.w || 96); });
     $$('image[data-k]').forEach(im => im.setAttribute('href', charSrc(im.dataset.k)));
   });
   function charImg(a, size) { const k = charKey(a) || D.AVATARS[0]; return `<img class="char-img" data-k="${k}" src="${charSrc(k)}" width="${size}" height="${size}" alt="" draggable="false">`; }
