@@ -6,12 +6,12 @@ const CH = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,
 let PLAN = [];
 const FIRST = 40; // 마태복음부터 시작해 요한계시록 다음에 창세기로 간다
 // 번역본. dir에 books와 같은 형식의 폴더 이름을 넣으면 그 본문을 화면에 보여 준다.
-// 새번역은 대한성서공회 허락이 있어야 본문을 실을 수 있어서, 허락 전에는 dir을 비우고 공회 성경읽기로 연결한다
+// 새번역 본문은 공개 저장소에 두지 않고 관리자가 서버에 올린다(api/bible.js). 올라오면 dir이 'api'가 되고 개역한글 대신 새번역이 나온다
 const TEXTS = { sae: { name: '새번역', dir: '', credit: '성경전서 새번역 · 대한성서공회' }, krv: { name: '개역한글', dir: 'books', credit: '성경전서 개역한글판 · 대한성서공회' },
   // 아래 셋은 본인 계정에 비공개로 넣어 둔 본문이 있을 때만 보인다
   both: { name: '함께 보기', mine: 1, img: 1, dir: 'mine', credit: '표준새번역 · 대한성서공회, 메시지 신약 · 복 있는 사람' }, pyo: { name: '표준새번역', mine: 1, dir: 'mine', credit: '성경전서 표준새번역 · 대한성서공회' }, msg: { name: '메시지', mine: 1, img: 1, dir: 'mine', credit: '메시지 신약 · 복 있는 사람' } };
-const verList = () => ['both', 'pyo', 'msg', 'krv', 'sae'].filter(k => !TEXTS[k].mine || Store.mine && !(TEXTS[k].img && pos.b < 40)); // 메시지는 신약만 있다
-const cur = () => { const l = verList(); return l.includes(ver) ? ver : l.includes('pyo') && TEXTS[ver]?.img ? 'pyo' : 'krv'; };
+const verList = () => (TEXTS.sae.dir ? ['both', 'pyo', 'msg', 'sae'] : ['both', 'pyo', 'msg', 'krv', 'sae']).filter(k => !TEXTS[k].mine || Store.mine && !(TEXTS[k].img && pos.b < 40)); // 메시지는 신약만 있다
+const cur = () => { const l = verList(); return l.includes(ver) ? ver : l.includes('pyo') && TEXTS[ver]?.img ? 'pyo' : l.includes('krv') ? 'krv' : 'sae'; };
 const BSK = { 40: 'mat', 41: 'mrk', 46: '1co' }; // 장까지 바로 열리는지 확인한 책
 const yvUrl = (b, c) => `https://www.bible.com/ko/bible/142/${USFM[b - 1].toUpperCase()}.${c}.RNKSV`; // 유버전 새번역
 const saeUrl = (b, c) => 'https://www.bskorea.or.kr/bible/korbibReadpage.php' + (BSK[b] ? `?version=SAENEW&book=${BSK[b]}&chap=${c}` : '');
@@ -210,9 +210,15 @@ document.addEventListener('input', e => { const el = e.target.closest?.('[data-r
 
 /* 본문 */
 const cache = {};
+const bible = fetch('/api/bible', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(x => { if (x.ready) Object.assign(TEXTS.sae, { name: x.name, credit: x.credit, dir: 'api' }); }).catch(() => {});
+const entry = () => { try { return (HOMPY.joined || {}).code || ls.get('code', ''); } catch { return ''; } }; // 묵상홈피에 들어올 때 쓴 입장 코드
+async function saeBook(b) {
+  const r = await fetch('/api/bible?b=' + b, { cache: 'no-store', headers: { 'x-entry-code': encodeURIComponent(ls.get('code', '') || entry()) } });
+  if (r.status === 403) throw 'code'; if (!r.ok) throw r.status; return (await r.json()).rows;
+}
 async function book(b) {
   const dir = TEXTS[text()].dir, id = dir + b;
-  if (!cache[id]) cache[id] = (dir === 'mine' ? Store.mineBook(b) : fetch(`${dir}/${b}.json`).then(r => { if (!r.ok) throw r.status; return r.json(); })).catch(e => { delete cache[id]; throw e; });
+  if (!cache[id]) cache[id] = (dir === 'mine' ? Store.mineBook(b) : dir === 'api' ? saeBook(b) : fetch(`${dir}/${b}.json`).then(r => { if (!r.ok) throw r.status; return r.json(); })).catch(e => { delete cache[id]; throw e; });
   return cache[id];
 }
 
@@ -242,12 +248,15 @@ function openReader(b, c, opt = {}) {
 }
 async function load(b, c) {
   pos = { b, c }; ls.set('pos', pos); $('rScroll').scrollTop = 0;
+  await Promise.race([bible, new Promise(ok => setTimeout(ok, 4000))]);
+  if (!R || pos.b !== b || pos.c !== c) return;
   if (!TEXTS[cur()].dir && !listen) { shown = []; layout(); return drawSae(); }
   $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1><p class="small muted">본문을 불러오는 중이에요.</p>`;
   layout();
   if (cur() === 'msg' && !listen) { shown = []; return drawMsg(); }
-  let rows; try { rows = await book(b); } catch { rows = null; }
+  let rows, why; try { rows = await book(b); } catch (e) { rows = null; why = e; }
   if (!R || pos.b !== b || pos.c !== c) return;
+  if (!rows && why === 'code') { shown = []; return drawCode(); }
   if (!rows) { $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1><p>본문을 불러오지 못했어요.</p><button class="btn primary" data-a="reload" style="margin-top:14px">다시 시도</button>`; return; }
   if (cur() !== 'msg') book(next(b, c)?.b || b).catch(() => {});
   drawText(rows.filter(r => r[0] === c));
@@ -264,7 +273,7 @@ function drawText(rows) {
     + `<div id="rEnd"></div>`;
   drawEnd();
 }
-const verSeg = () => { const l = verList(); return `<div class="chips" style="margin-bottom:14px">${l.map(k => `<button class="chip" data-a="ver" data-k="${k}" aria-pressed="${k === cur()}">${TEXTS[k].name}</button>`).join('')}</div>`; };
+const verSeg = () => { const l = verList(); return l.length < 2 ? '' : `<div class="chips" style="margin-bottom:14px">${l.map(k => `<button class="chip" data-a="ver" data-k="${k}" aria-pressed="${k === cur()}">${TEXTS[k].name}</button>`).join('')}</div>`; };
 /* 메시지 쪽 그림. 그 장이 걸친 쪽을 모두 보여 준다 */
 let pageRun = 0;
 async function drawPages(el) {
@@ -290,6 +299,12 @@ function drawMsg() {
 function drawSae() {
   const { b, c } = pos;
   $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1>${verSeg()}<div class="card yellow stack"><b>새번역 성경을 펴고 읽어 주세요</b><p class="small">갖고 있는 새번역 성경책을 보며 읽으면 시간과 녹음이 함께 남아요.</p><a class="btn primary sae" href="${yvUrl(b, c)}" target="_blank" rel="noopener">유버전에서 새번역 ${ref(b, c)} 보기</a><p class="tiny muted">유버전 앱이 있으면 앱으로, 없으면 웹으로 열려요. 녹음하기를 먼저 누르고 다녀오세요. 읽는 동안 시간은 계속 재요. 녹음은 휴대폰에 따라 멈출 수 있어요.</p><a class="small sae" href="${saeUrl(b, c)}" target="_blank" rel="noopener">대한성서공회에서 보기</a></div><div id="rEnd"></div>`;
+  drawEnd();
+}
+function drawCode() { // 새번역 본문은 입장 코드를 아는 사람에게만
+  const { b, c } = pos;
+  $('rText').innerHTML = `<h1 class="sec-title">📖 ${ref(b, c)}</h1><form class="card yellow stack" id="codeF"><b>입장 코드를 한 번만 적어 주세요</b><p class="small">묵상홈피에 들어올 때 쓰는 청소년부 코드예요. 이 기기에 기억해 둘게요.</p><input class="input" type="text" id="code" autocomplete="off" autocapitalize="characters" maxlength="40" aria-label="입장 코드"><button class="btn primary block">본문 보기</button><p class="small" id="codeMsg" role="status">${ls.get('code', '') ? '코드가 맞지 않아요. 다시 적어 주세요.' : ''}</p></form><p class="small" style="margin-top:12px">코드를 모르면 <a class="sae" href="${yvUrl(b, c)}" target="_blank" rel="noopener">유버전에서 새번역 보기</a></p><div id="rEnd"></div>`;
+  $('codeF').onsubmit = e => { e.preventDefault(); const v = $('code').value.trim(); if (!v) return; ls.set('code', v); load(b, c); };
   drawEnd();
 }
 function drawEnd() {

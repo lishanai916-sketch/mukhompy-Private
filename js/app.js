@@ -5,7 +5,7 @@
   'use strict';
   const D = window.MH_DATA;
   const KEY = 'mukhompy:v1';
-  const VERSION = '1.10.1';
+  const VERSION = '1.11.0';
   const MAX = { nick: 10, title: 24, intro: 60, answer: 500, apply: 100, prayer: 500 };
 
   /* ---------------- 저장소 ---------------- */
@@ -1155,6 +1155,7 @@
       <div id="ad-attend" class="stack"></div>
       <div id="ad-daily" class="stack"></div>
       <div id="ad-sermon" class="stack"></div>
+      <div id="ad-bible" class="stack"></div>
       <div id="ad-list" class="stack"></div>
     </div>`;
   }
@@ -1210,6 +1211,47 @@
     };
     fill(sermonFor(todayStr()) || { date: '' });
   }
+  /* 말씀읽기 본문(새번역) 넣기: 저장소가 공개라 파일로 두지 않고 관리자가 서버에 직접 올린다 (js/bible-file.js, api/bible.js) */
+  const OLD_BIBLE = '70e6a70b9ca56b6cf22d435d66ec83e05f403d9acdcd7814c59f88b328fc38f5'; // 1993년 표준새번역 파일. 올릴 본문은 2001년판 새번역
+  async function drawBibleEditor(box, key) {
+    const res = await api('GET', '/api/bible'); const on = res.ok && res.data.ready;
+    let file = null;
+    box.innerHTML = `<h2 class="sec-title">📖 말씀읽기 본문 <small>${on ? esc(res.data.name) + ' 보여 주는 중' : '지금은 개역한글'}</small></h2>
+      <div class="card stack">
+        <p class="small" style="margin:0">새번역(2001) 텍스트 파일을 고르면 책과 장이 맞는지 먼저 확인해요. 올린 본문은 입장 코드를 아는 사람에게만 보여요.</p>
+        <label class="btn" for="bb-file">📂 본문 파일 고르기</label><input type="file" id="bb-file" accept=".txt,text/plain" hidden>
+        <div id="bb-say" class="small stack" role="status"></div>
+        <button class="btn primary" id="bb-go" hidden>⬆️ 이 본문 올리기</button>
+        ${on ? '<button class="btn danger small" id="bb-del" style="align-self:flex-start">본문 내리고 개역한글로 되돌리기</button>' : ''}
+      </div>`;
+    const say = h => { $('#bb-say', box).innerHTML = h; };
+    $('#bb-file', box).onchange = async e => {
+      const f = e.target.files[0]; if (!f) return; file = null; $('#bb-go', box).hidden = true; say('파일을 읽는 중이에요.');
+      const buf = await f.arrayBuffer(); const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(x => x.toString(16).padStart(2, '0')).join('');
+      if (hash === OLD_BIBLE) { say('이 파일은 1993년 표준새번역이에요. 2001년판 새번역 파일을 골라 주세요.'); return; }
+      const r = window.MH_BIBLE_FILE.parse(window.MH_BIBLE_FILE.decode(buf));
+      if (r.problems.length) { say(`<b>이대로는 올릴 수 없어요.</b><span>${r.problems.slice(0, 5).map(esc).join('<br>')}</span>`); return; }
+      const v = r.books[40].find(x => x[0] === 1 && x[1] === 1);
+      file = r; say(`<span>66권, ${r.verses.toLocaleString()}절을 읽었어요.</span><span>마태복음 1:1 “${esc(v ? v[2] : '')}”</span>`); $('#bb-go', box).hidden = false;
+    };
+    $('#bb-go', box).onclick = async () => {
+      const go = $('#bb-go', box); if (!file || go.disabled) return; go.disabled = true;
+      for (let b = 1; b <= 66; b++) {
+        say(`올리는 중이에요. ${b}/66권. 이 화면을 닫지 말아 주세요.`);
+        let r = await api('POST', '/api/bible', { b, rows: file.books[b] }, key); if (!r.ok && r.status !== 401 && r.status !== 400) r = await api('POST', '/api/bible', { b, rows: file.books[b] }, key);
+        if (!r.ok) { say(`${b}번째 책에서 멈췄어요. ${esc(r.data.message || '')} 다시 누르면 처음부터 올려요.`); go.disabled = false; return; }
+      }
+      const r = await api('POST', '/api/bible', { finish: 'sae' }, key);
+      if (!r.ok) { say(esc(r.data.message || '마치지 못했어요.')); go.disabled = false; return; }
+      toast('새번역 본문을 올렸어요'); drawBibleEditor(box, key);
+    };
+    const del = $('#bb-del', box);
+    if (del) del.onclick = async () => {
+      if (!(await confirmBox('본문 내리기', '서버에 올린 새번역 본문을 지우고 말씀읽기를 개역한글로 되돌릴까요? 아이들의 진도와 녹음은 그대로예요.', '내리기', true))) return;
+      const r = await api('DELETE', '/api/bible', null, key); if (!r.ok) { toast(r.data.message || '내리지 못했어요'); return; }
+      toast('개역한글로 되돌렸어요'); drawBibleEditor(box, key);
+    };
+  }
   function mountAdmin(main) {
     let key = sessionStorage.getItem('mh-admin') || '';
     let posts = []; let f = 'all';
@@ -1232,6 +1274,7 @@
       drawAttendAdmin($('#ad-attend', main), key);
       drawDailyEditor($('#ad-daily', main), key);
       drawSermonEditor($('#ad-sermon', main), key);
+      drawBibleEditor($('#ad-bible', main), key);
     };
     $('#ad-go', main).onclick = () => { key = $('#ad-key', main).value; if (key) load(); };
     $('#ad-key', main).onkeydown = e => { if (e.key === 'Enter') $('#ad-go', main).click(); };
