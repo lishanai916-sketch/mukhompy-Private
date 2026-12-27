@@ -1197,27 +1197,17 @@
   }
   /* 말씀읽기 본문(새번역) 넣기: 저장소가 공개라 파일로 두지 않고 관리자가 서버에 직접 올린다 (js/bible-file.js, api/bible.js) */
   const OLD_BIBLE = '70e6a70b9ca56b6cf22d435d66ec83e05f403d9acdcd7814c59f88b328fc38f5'; // 1993년 표준새번역 파일. 올릴 본문은 2001년판 새번역
-  const BIBLE_BANS = [['m1g', '중1 여'], ['m1b', '중1 남'], ['m2b', '중2 남'], ['m23g', '중2·3 여'], ['m3ba', '중3 남 A'], ['m3bb', '중3 남 B'], ['h1', '고1'], ['h23b', '고2·3 남'], ['h23g', '고2·3 여']]; // malsseum/app.js 의 BANS 와 같게
   async function drawBibleEditor(box, key) {
     const res = await api('GET', '/api/bible'); const on = res.ok && res.data.ready;
     let file = null;
     box.innerHTML = `<h2 class="sec-title">📖 말씀읽기 본문 <small>${on ? esc(res.data.name) + ' 보여 주는 중' : '지금은 개역한글'}</small></h2>
       <div class="card stack">
-        <p class="small" style="margin:0">새번역(2001) 텍스트 파일을 고르면 책과 장이 맞는지 먼저 확인해요. 올린 본문은 아래 반 링크로 연 기기에서만 보이고, 그 밖에는 개역한글이 나와요.</p>
+        <p class="small" style="margin:0">새번역(2001) 텍스트 파일을 고르면 책과 장이 맞는지 먼저 확인해요. 올리면 말씀읽기를 연 누구에게나 개역한글 대신 이 본문이 나와요.</p>
         <label class="btn" for="bb-file">📂 본문 파일 고르기</label><input type="file" id="bb-file" accept=".txt,text/plain" hidden>
         <div id="bb-say" class="small stack" role="status"></div>
         <button class="btn primary" id="bb-go" hidden>⬆️ 이 본문 올리기</button>
         ${on ? '<button class="btn danger small" id="bb-del" style="align-self:flex-start">본문 내리고 개역한글로 되돌리기</button>' : ''}
       </div>`;
-    if (on) {
-      const k = await api('GET', '/api/bible?key=1', null, key);
-      if (k.ok && k.data.key) {
-        const link = c => `${location.origin}/malsseum?ban=${c}&k=${k.data.key}`; const w = document.createElement('div'); w.className = 'card stack';
-        w.innerHTML = `<b>🔗 새번역이 열리는 반 링크</b><p class="small" style="margin:0">반 카톡방에 그 반 링크를 보내 주세요. 한 번 열면 그 기기가 기억해요. 링크를 받은 사람은 누구나 본문을 볼 수 있으니 반 카톡방에만 올려 주세요.</p><div class="chips">${BIBLE_BANS.map(([c, n]) => `<button type="button" class="chip" data-ban="${c}">${n} 복사</button>`).join('')}</div>`;
-        box.append(w);
-        $$('[data-ban]', w).forEach(b => { b.onclick = async () => { try { await navigator.clipboard.writeText(link(b.dataset.ban)); toast('링크를 복사했어요'); } catch (e) { modal('반 링크', `<input class="input" type="text" readonly value="${esc(link(b.dataset.ban))}">`); } }; });
-      }
-    }
     const say = h => { $('#bb-say', box).innerHTML = h; };
     $('#bb-file', box).onchange = async e => {
       const f = e.target.files[0]; if (!f) return; file = null; $('#bb-go', box).hidden = true; say('파일을 읽는 중이에요.');
