@@ -167,6 +167,7 @@ a { color: var(--link); }
 }
 
 /* ---------- 공통 요소 ---------- */
+.btn[hidden] { display: none; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 42px; padding: 8px 14px; cursor: pointer;
